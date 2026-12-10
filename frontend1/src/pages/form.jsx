@@ -1,1083 +1,402 @@
-import React, { useState, useEffect } from 'react';
-import "../styles/form.css";
-import Header from '../components/Header/Headermain';
-import { useParams, useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from "../config.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import toast from "react-hot-toast";
+import { useAuth } from "../context/AuthContext.jsx";
+import { apiRequest } from "../services/api.js";
+import Breadcrumbs from "../components/ui/Breadcrumbs.jsx";
+import ConfirmDialog from "../components/ui/ConfirmDialog.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import BulkProductTabs from "../components/seller/BulkProductTabs.jsx";
+import ProductFormSidebar from "../components/seller/ProductFormSidebar.jsx";
+import ProductSections from "../components/seller/ProductSections.jsx";
+import { sendProductForm } from "../components/seller/productApi.js";
+import {
+  MAX_BULK_PRODUCTS,
+  buildBulkFormData,
+  buildProductFormData,
+  chunkForBulk,
+  emptyProduct,
+  errorKeyForPatch,
+  productFromApi,
+  uid,
+  validateProduct,
+} from "../components/seller/productFormUtils.js";
+import "../styles/seller.css";
 
+const FIELD_KEYS = [
+  "productname",
+  "productdescription",
+  "category",
+  "subcategory",
+  "productprice",
+  "originalPrice",
+  "stock",
+];
+
+const LoadingState = () => (
+  <div className="stack" aria-busy="true" aria-label="Loading product">
+    <div className="skeleton pf-skeleton" />
+    <div className="skeleton pf-skeleton" />
+    <div className="skeleton pf-skeleton" />
+  </div>
+);
 
 const ProductUploadForm = () => {
-    const { productId } = useParams();
-    const navigate = useNavigate();
-    const isEditMode = Boolean(productId);
+  const { productId } = useParams();
+  const isEdit = Boolean(productId);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const userId = user?._id;
+  const userRole = user?.role;
+  const formRef = useRef(null);
 
-    const getEmptyProduct = () => ({
-        id: Date.now() + Math.random(),
-        productname: '',
-        productprice: '',
-        productdescription: '',
-        category: '',
-        images: [],
-        originalPrice: '',
-        subcategory: '',
-        tags: [],
-        specifications: {
-            brand: '',
-            model: '',
-            color: '',
-            weight: '',
-            dimensions: {
-                length: '',
-                width: '',
-                height: ''
-            },
-            warranty: ''
-        },
-        stock: {
-            quantity: 1
-        },
+  const [mode, setMode] = useState("single");
+  const [products, setProducts] = useState(() => [emptyProduct()]);
+  const [active, setActive] = useState(0);
+  const [errors, setErrors] = useState({});
+  const [load, setLoad] = useState({ status: isEdit ? "loading" : "ready", message: "" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [formError, setFormError] = useState("");
+  const [removeOpen, setRemoveOpen] = useState(false);
+
+  const isBulk = mode === "bulk" && !isEdit;
+  const index = isBulk ? Math.min(active, products.length - 1) : 0;
+  const current = products[index];
+  const currentErrors = errors[current.key] || {};
+
+  useEffect(() => {
+    if (!productId) return undefined;
+    let ignore = false;
+    setLoad({ status: "loading", message: "" });
+
+    apiRequest(`/products/${productId}`)
+      .then((data) => {
+        if (ignore) return;
+        const owner = data.product.createdBy?._id;
+        const allowed = userRole === "admin" || (owner && owner === userId);
+        if (!allowed) {
+          setLoad({ status: "forbidden", message: "" });
+          return;
+        }
+        setProducts([productFromApi(data.product)]);
+        setLoad({ status: "ready", message: "" });
+      })
+      .catch((error) => {
+        if (ignore) return;
+        const missing = /not found|invalid/i.test(error.message);
+        setLoad({ status: missing ? "notfound" : "error", message: error.message });
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [productId, userId, userRole, reloadKey]);
+
+  const focusFirstInvalid = useCallback(() => {
+    requestAnimationFrame(() => {
+      const target = formRef.current?.querySelector('[aria-invalid="true"], .pf-drop.is-invalid button');
+      if (target) target.focus();
     });
+  }, []);
 
-    const [products, setProducts] = useState([getEmptyProduct()]);
-    const [activeProductIndex, setActiveProductIndex] = useState(0);
-    const [errors, setErrors] = useState({});
-    const [isLoading, setIsLoading] = useState(false);
-    const [successMessage, setSuccessMessage] = useState('');
-    const [tagInput, setTagInput] = useState('');
-    const [uploadProgress, setUploadProgress] = useState(0);
+  const patchCurrent = (patch) => {
+    const key = current.key;
+    setProducts((list) => list.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+    setErrors((prev) => {
+      const next = { ...(prev[key] || {}) };
+      Object.keys(patch).forEach((field) => delete next[errorKeyForPatch(field)]);
+      delete next._server;
+      return { ...prev, [key]: next };
+    });
+  };
 
-    useEffect(() => {
-        if (!isEditMode) return;
+  const blurField = (field) => {
+    const found = validateProduct(current)[field];
+    if (!found) return;
+    setErrors((prev) => ({ ...prev, [current.key]: { ...(prev[current.key] || {}), [field]: found } }));
+  };
 
-        const fetchProduct = async () => {
-            try {
-            setIsLoading(true);
+  const addProduct = () => {
+    setProducts((list) => [...list, emptyProduct()]);
+    setActive(products.length);
+  };
 
-            const res = await fetch(`${API_BASE_URL}/products/${productId}`, {
-                credentials: 'include',
-            });
-
-            const data = await res.json();
-
-            if (!res.ok || !data.success) {
-                throw new Error(data.message || 'Failed to load product');
-            }
-
-            const p = data.product;
-
-            const mappedImages = (p.images || []).map((img) => ({
-                url: typeof img === 'string' ? img : img.url,
-                alt_text: typeof img === 'string' ? 'Product image' : (img.alt_text || 'Product image'),
-                size: 0,
-                file: null,
-                isExisting: true,
-            }));
-
-            setProducts([{
-                id: p._id,
-                productname: p.productname || '',
-                productprice: p.productprice ?? '',
-                productdescription: p.productdescription || '',
-                category: p.category || '',
-                subcategory: p.subcategory || '',
-                originalPrice: p.originalPrice ?? '',
-                tags: p.tags || [],
-                images: mappedImages,
-                specifications: {
-                brand: p.specifications?.brand || '',
-                model: p.specifications?.model || '',
-                color: p.specifications?.color || '',
-                weight: p.specifications?.weight || '',
-                dimensions: {
-                    length: p.specifications?.dimensions?.length || '',
-                    width: p.specifications?.dimensions?.width || '',
-                    height: p.specifications?.dimensions?.height || '',
-                },
-                warranty: p.specifications?.warranty || '',
-                },
-                stock: {
-                quantity: p.stock?.quantity ?? 1,
-                },
-            }]);
-            } catch (err) {
-            console.error('Error fetching product:', err);
-            alert('Could not load product: ' + err.message);
-            navigate('/sellerdashboard');
-            } finally {
-            setIsLoading(false);
-            }
-        };
-
-        fetchProduct();
-        }, [productId, isEditMode, navigate]);
-
-    const categories = [
-        'Smartphones', 'Electronics', 'Clothing', 'Books', 'Home & Kitchen',
-        'Beauty', 'Sports', 'Toys', 'Automotive', 'Health', 'Jewelry', 'Others'
-    ];
-
-    const subcategories = {
-        'Smartphones': ['iPhone', 'Android', 'Accessories', 'Cases', 'Chargers'],
-        'Electronics': ['Laptops', 'Tablets', 'Audio', 'Gaming', 'Cameras', 'Smart Home'],
-        'Clothing': ['Men', 'Women', 'Kids', 'Shoes', 'Accessories'],
-        'Books': ['Fiction', 'Non-Fiction', 'Educational', 'Children', 'Comics'],
-        'Home & Kitchen': ['Furniture', 'Decor', 'Kitchen', 'Garden', 'Storage'],
-        'Beauty': ['Skincare', 'Makeup', 'Hair Care', 'Fragrance', 'Tools'],
-        'Sports': ['Fitness', 'Outdoor', 'Team Sports', 'Water Sports', 'Equipment'],
-        'Toys': ['Action Figures', 'Board Games', 'Educational', 'Electronic', 'Dolls'],
-        'Automotive': ['Parts', 'Accessories', 'Tools', 'Care', 'Electronics'],
-        'Health': ['Supplements', 'Medical', 'Fitness', 'Personal Care', 'Equipment'],
-        'Jewelry': ['Rings', 'Necklaces', 'Bracelets', 'Earrings', 'Watches'],
-        'Others': ['Miscellaneous', 'Collectibles', 'Art', 'Crafts']
+  const duplicateProduct = () => {
+    const copy = {
+      ...current,
+      key: uid(),
+      newImages: current.newImages.map((image) => ({ id: uid(), file: image.file })),
     };
+    setProducts((list) => [...list.slice(0, index + 1), copy, ...list.slice(index + 1)]);
+    setActive(index + 1);
+  };
 
-    const currentProduct = products[activeProductIndex];
+  const removeProduct = () => {
+    setProducts((list) => list.filter((_, i) => i !== index));
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[current.key];
+      return next;
+    });
+    setActive(Math.max(0, index - 1));
+    setRemoveOpen(false);
+  };
 
-    const addProduct = () => {
-        const newProduct = getEmptyProduct();
-        setProducts(prev => [...prev, newProduct]);
-        setActiveProductIndex(products.length);
-        setErrors({});
-        setTagInput('');
-    };
+  const changeMode = (next) => {
+    setMode(next);
+    setActive(0);
+    setFormError("");
+  };
 
-    const removeProduct = (index) => {
-        if (products.length === 1) return;
-        const newProducts = products.filter((_, i) => i !== index);
-        setProducts(newProducts);
-        if (activeProductIndex >= newProducts.length) {
-            setActiveProductIndex(newProducts.length - 1);
-        } else if (activeProductIndex > index) {
-            setActiveProductIndex(activeProductIndex - 1);
+  const applyServerErrors = (key, data) => {
+    const fieldErrors = {};
+    (data.errors || []).forEach((item) => {
+      if (FIELD_KEYS.includes(item.field) && !fieldErrors[item.field]) fieldErrors[item.field] = item.message;
+    });
+    setErrors((prev) => ({ ...prev, [key]: fieldErrors }));
+    if (Object.keys(fieldErrors).length) focusFirstInvalid();
+  };
+
+  const submitSingle = async (product) => {
+    const path = isEdit ? `/products/${productId}` : "/products/create";
+    const body = buildProductFormData(product, { edit: isEdit });
+    const { ok, status, data } = await sendProductForm(path, isEdit ? "PUT" : "POST", body);
+    if (!ok) {
+      applyServerErrors(product.key, data);
+      setFormError(data.message || `Could not save the product (error ${status}).`);
+      return;
+    }
+    toast.success(isEdit ? "Product updated" : "Product published");
+    navigate("/sellerdashboard");
+  };
+
+  const submitBulk = async () => {
+    const batches = chunkForBulk(products);
+    const failures = {};
+    let created = 0;
+
+    for (let b = 0; b < batches.length; b += 1) {
+      const indices = batches[b];
+      setProgress(`Uploading batch ${b + 1} of ${batches.length}. Please keep this page open.`);
+      try {
+        const { ok, status, data } = await sendProductForm(
+          "/products/bulk-create",
+          "POST",
+          buildBulkFormData(indices.map((i) => products[i]))
+        );
+        if (Array.isArray(data.errors)) {
+          data.errors.forEach((item) => {
+            failures[indices[item.index]] = item.error;
+          });
+        } else if (!ok) {
+          const message = data.message || `Request failed with status ${status}`;
+          indices.forEach((i) => {
+            failures[i] = message;
+          });
         }
-        setErrors({});
-    };
-
-    const duplicateProduct = (index) => {
-        const productToDuplicate = { ...products[index] };
-        productToDuplicate.specifications = {
-            ...productToDuplicate.specifications,
-            dimensions: { ...productToDuplicate.specifications.dimensions }
-        };
-        productToDuplicate.stock = { ...productToDuplicate.stock };
-        productToDuplicate.tags = [...productToDuplicate.tags];
-        productToDuplicate.images = [...productToDuplicate.images];
-        productToDuplicate.id = Date.now() + Math.random();
-        productToDuplicate.productname = productToDuplicate.productname + ' (Copy)';
-        const newProducts = [...products];
-        newProducts.splice(index + 1, 0, productToDuplicate);
-        setProducts(newProducts);
-        setActiveProductIndex(index + 1);
-    };
-
-    const handleInputChange = (e) => {
-        const { name, value, type, checked } = e.target;
-
-        setProducts(prev => {
-            const newProducts = [...prev];
-            const product = { ...newProducts[activeProductIndex] };
-
-            if (name.includes('.')) {
-                const [parent, child, grandchild] = name.split('.');
-                if (grandchild) {
-                    product[parent] = {
-                        ...product[parent],
-                        [child]: {
-                            ...product[parent][child],
-                            [grandchild]: type === 'number' ? (value === '' ? '' : Number(value)) : value
-                        }
-                    };
-                } else {
-                    product[parent] = {
-                        ...product[parent],
-                        [child]: type === 'number' ? (value === '' ? '' : Number(value)) : value
-                    };
-                }
-            } else {
-                product[name] = type === 'checkbox' ? checked : (type === 'number' ? (value === '' ? '' : Number(value)) : value);
-            }
-
-            newProducts[activeProductIndex] = product;
-            return newProducts;
+        created += ok || Array.isArray(data.errors) ? (data.products || []).length : 0;
+      } catch (error) {
+        indices.forEach((i) => {
+          failures[i] = error.message;
         });
+      }
+    }
 
-        if (errors[activeProductIndex]?.[name]) {
-            setErrors(prev => ({
-                ...prev,
-                [activeProductIndex]: {
-                    ...prev[activeProductIndex],
-                    [name]: ''
-                }
-            }));
-        }
-    };
+    const failedIndexes = Object.keys(failures).map(Number);
+    if (failedIndexes.length === 0) {
+      toast.success(`${created} product${created === 1 ? "" : "s"} published`);
+      navigate("/sellerdashboard");
+      return;
+    }
 
-    const handleImageUpload = (e) => {
-        const files = Array.from(e.target.files);
-        const maxFiles = 10 - currentProduct.images.length;
-        const acceptedFiles = [];
+    const remaining = products.filter((_, i) => failures[i] !== undefined);
+    setProducts(remaining);
+    setErrors(
+      Object.fromEntries(remaining.map((product) => [product.key, { _server: failures[products.indexOf(product)] }]))
+    );
+    setActive(0);
+    if (created > 0) {
+      toast.success(`${created} product${created === 1 ? "" : "s"} published`);
+      setFormError(`${remaining.length} product${remaining.length === 1 ? "" : "s"} could not be published. Fix the issues and publish again.`);
+    } else {
+      setFormError("No products were published. Check the errors on each product and try again.");
+    }
+  };
 
-        files.slice(0, maxFiles).forEach(file => {
-            if (file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024) {
-                const alreadyExists = currentProduct.images.some(
-                    img => img.file?.name === file.name && img.file?.lastModified === file.lastModified
-                );
-                if (!alreadyExists) {
-                    acceptedFiles.push(file);
-                }
-            } else {
-                alert(`Invalid file: ${file.name}. Please upload images under 5MB.`);
-            }
-        });
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setFormError("");
 
-        if (acceptedFiles.length === 0) return;
+    const targets = isBulk ? products : [products[0]];
+    const results = targets.map((product) => validateProduct(product));
+    const invalidAt = results.findIndex((result) => Object.keys(result).length > 0);
 
-        const fileReadPromises = acceptedFiles.map(file => {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    resolve({
-                        file,
-                        url: event.target.result,
-                        alt_text: file.name,
-                        size: file.size,
-                        isExisting: false,
-                    });
-                };
-                reader.onerror = (error) => reject(error);
-                reader.readAsDataURL(file);
-            });
-        });
+    if (invalidAt !== -1) {
+      setErrors((prev) => ({
+        ...prev,
+        ...Object.fromEntries(targets.map((product, i) => [product.key, results[i]])),
+      }));
+      setActive(invalidAt);
+      const count = results.filter((result) => Object.keys(result).length > 0).length;
+      toast.error(isBulk ? `${count} product${count === 1 ? " has" : "s have"} errors to fix` : "Please fix the highlighted fields");
+      focusFirstInvalid();
+      return;
+    }
 
-        Promise.all(fileReadPromises).then(newImages => {
-            setProducts(prev => {
-                const newProducts = [...prev];
-                const updatedImages = [...newProducts[activeProductIndex].images, ...newImages];
-                newProducts[activeProductIndex].images = updatedImages;
-                return newProducts;
-            });
-        }).catch(error => {
-            console.error("Error reading files:", error);
-            alert("There was an error processing your images.");
-        });
+    setSubmitting(true);
+    setProgress("");
+    try {
+      if (isBulk) await submitBulk();
+      else await submitSingle(products[0]);
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSubmitting(false);
+      setProgress("");
+    }
+  };
 
-        e.target.value = '';
-    };
+  const pageTitle = isEdit ? "Edit product" : "Add a product";
+  const totalImages = (isBulk ? products : [products[0]]).reduce((sum, product) => sum + product.newImages.length, 0);
 
-    const removeImage = (index) => {
-        setProducts(prev => {
-            const newProducts = [...prev];
-            newProducts[activeProductIndex].images = newProducts[activeProductIndex].images.filter((_, i) => i !== index);
-            return newProducts;
-        });
-    };
-
-    const handleTagInput = (e) => {
-        if (e.key === 'Enter' || e.key === ',') {
-            e.preventDefault();
-            const tag = tagInput.trim().toLowerCase();
-            if (tag && !currentProduct.tags.includes(tag) && tag.length <= 20) {
-                setProducts(prev => {
-                    const newProducts = [...prev];
-                    newProducts[activeProductIndex].tags = [...newProducts[activeProductIndex].tags, tag];
-                    return newProducts;
-                });
-            }
-            setTagInput('');
-        }
-    };
-
-    const removeTag = (tagToRemove) => {
-        setProducts(prev => {
-            const newProducts = [...prev];
-            newProducts[activeProductIndex].tags = newProducts[activeProductIndex].tags.filter(tag => tag !== tagToRemove);
-            return newProducts;
-        });
-    };
-
-    const validateProduct = (product) => {
-        const newErrors = {};
-
-        if (!product.productname.trim()) {
-            newErrors.productname = 'Product name is required';
-        } else if (product.productname.length < 3) {
-            newErrors.productname = 'Product name must be at least 3 characters long';
-        } else if (product.productname.length > 100) {
-            newErrors.productname = 'Product name cannot exceed 100 characters';
-        }
-
-        if (product.productprice === '' || product.productprice === null || product.productprice === undefined) {
-            newErrors.productprice = 'Product price is required';
-        } else if (product.productprice < 0) {
-            newErrors.productprice = 'Product price cannot be negative';
-        }
-
-        if (!product.productdescription.trim()) {
-            newErrors.productdescription = 'Product description is required';
-        } else if (product.productdescription.length < 10) {
-            newErrors.productdescription = 'Product description must be at least 10 characters long';
-        } else if (product.productdescription.length > 5000) {
-            newErrors.productdescription = 'Product description cannot exceed 5000 characters';
-        }
-
-        if (!product.category) {
-            newErrors.category = 'Category is required';
-        }
-
-        if (product.images.length === 0) {
-            newErrors.images = 'At least one image is required';
-        } else if (product.images.length > 10) {
-            newErrors.images = 'Maximum 10 images allowed';
-        }
-
-        if (product.originalPrice && product.productprice && parseFloat(product.originalPrice) < parseFloat(product.productprice)) {
-            newErrors.originalPrice = 'Original price must be greater than or equal to current price';
-        }
-
-        if (product.stock.quantity < 0) {
-            newErrors['stock.quantity'] = 'Stock quantity cannot be negative';
-        }
-
-        if (product.specifications.brand && product.specifications.brand.length > 50) {
-            newErrors['specifications.brand'] = 'Brand name cannot exceed 50 characters';
-        }
-        if (product.specifications.model && product.specifications.model.length > 50) {
-            newErrors['specifications.model'] = 'Model name cannot exceed 50 characters';
-        }
-        if (product.specifications.color && product.specifications.color.length > 30) {
-            newErrors['specifications.color'] = 'Color name cannot exceed 30 characters';
-        }
-        if (product.specifications.warranty && product.specifications.warranty.length > 100) {
-            newErrors['specifications.warranty'] = 'Warranty info cannot exceed 100 characters';
-        }
-
-        return newErrors;
-    };
-
-    const validateAllProducts = () => {
-        const allErrors = {};
-        let hasErrors = false;
-        products.forEach((product, index) => {
-            const productErrors = validateProduct(product);
-            if (Object.keys(productErrors).length > 0) {
-                allErrors[index] = productErrors;
-                hasErrors = true;
-            }
-        });
-        return { allErrors, hasErrors };
-    };
-
-    const prepareProductsForSubmission = () => {
-        return products.map(product => {
-            const submitProduct = {
-                productname: product.productname.trim(),
-                productprice: parseFloat(product.productprice),
-                productdescription: product.productdescription.trim(),
-                category: product.category,
-            };
-
-            if (product.originalPrice) {
-                submitProduct.originalPrice = parseFloat(product.originalPrice);
-            }
-            if (product.subcategory) {
-                submitProduct.subcategory = product.subcategory;
-            }
-            if (product.tags.length > 0) {
-                submitProduct.tags = JSON.stringify(product.tags);
-            }
-
-            const hasSpecs = Object.values(product.specifications).some(value => {
-                if (typeof value === 'object') {
-                    return Object.values(value).some(v => v !== '');
-                }
-                return value !== '';
-            });
-            if (hasSpecs) {
-                submitProduct.specifications = JSON.stringify(product.specifications);
-            }
-
-            submitProduct.stock = JSON.stringify(product.stock);
-
-            return submitProduct;
-        });
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        const { allErrors, hasErrors } = validateAllProducts();
-        if (hasErrors) {
-            setErrors(allErrors);
-            const firstErrorIndex = Object.keys(allErrors)[0];
-            setActiveProductIndex(parseInt(firstErrorIndex));
-            return;
-        }
-
-        setIsLoading(true);
-        setSuccessMessage('');
-        setErrors({});
-        setUploadProgress(0);
-
-        try {
-            if (isEditMode) {
-            const product = products[0];
-            const formData = new FormData();
-
-            formData.append('productname', product.productname.trim());
-            formData.append('productprice', parseFloat(product.productprice));
-            formData.append('productdescription', product.productdescription.trim());
-            formData.append('category', product.category);
-
-            if (product.subcategory) {
-                formData.append('subcategory', product.subcategory);
-            }
-
-            if (product.originalPrice) {
-                formData.append('originalPrice', parseFloat(product.originalPrice));
-            }
-
-            if (product.tags.length > 0) {
-                formData.append('tags', JSON.stringify(product.tags));
-            }
-
-            formData.append('stock', JSON.stringify(product.stock));
-
-            const hasSpecs = Object.values(product.specifications).some(value => {
-                if (typeof value === 'object') {
-                return Object.values(value).some(v => v !== '');
-                }
-                return value !== '';
-            });
-
-            if (hasSpecs) {
-                formData.append('specifications', JSON.stringify(product.specifications));
-            }
-
-            const existingImages = product.images
-                .filter(img => img.isExisting)
-                .map(img => img.url);
-
-            formData.append('existingImages', JSON.stringify(existingImages));
-
-            product.images.forEach(image => {
-                if (image.file) {
-                formData.append('images', image.file);
-                }
-            });
-
-            const response = await fetch(`${API_BASE_URL}/products/${productId}`, {
-                method: 'PUT',
-                body: formData,
-                credentials: 'include',
-            });
-
-            setUploadProgress(100);
-
-            const result = await response.json();
-
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'Update failed');
-            }
-
-            setSuccessMessage('Product updated successfully!');
-            setTimeout(() => navigate('/sellerdashboard'), 2000);
-            } else {
-            const preparedProducts = prepareProductsForSubmission();
-            const formData = new FormData();
-            let endpoint;
-
-            if (products.length === 1) {
-                endpoint = `${API_BASE_URL}/products/create`;
-                const product = preparedProducts[0];
-
-                Object.keys(product).forEach(key => {
-                if (product[key] !== undefined) {
-                    formData.append(key, product[key]);
-                }
-                });
-
-                products[0].images.forEach(image => {
-                if (image.file) {
-                    formData.append('images', image.file);
-                }
-                });
-            } else {
-                endpoint = `${API_BASE_URL}/products/bulk-create`;
-                formData.append('products', JSON.stringify(preparedProducts));
-
-                products.forEach((product, productIndex) => {
-                product.images.forEach(image => {
-                    if (image.file) {
-                    formData.append(`images_${productIndex}`, image.file);
-                    }
-                });
-                });
-            }
-
-            const progressInterval = setInterval(() => {
-                setUploadProgress(prev => {
-                if (prev >= 90) {
-                    clearInterval(progressInterval);
-                    return prev;
-                }
-                return prev + 10;
-                });
-            }, 200);
-
-            const response = await fetch(endpoint, {
-                method: 'POST',
-                body: formData,
-                credentials: 'include',
-            });
-
-            clearInterval(progressInterval);
-            setUploadProgress(100);
-
-            const result = await response.json();
-
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'Upload failed');
-            }
-
-            const message =
-                result.message ||
-                `${products.length} product${products.length > 1 ? 's' : ''} uploaded successfully!`;
-
-            setSuccessMessage(message);
-
-            if (result.errors && result.errors.length > 0) {
-                setSuccessMessage(message + ` (${result.errors.length} products had errors)`);
-            }
-
-            setTimeout(() => {
-                setProducts([getEmptyProduct()]);
-                setActiveProductIndex(0);
-                setSuccessMessage('');
-                setUploadProgress(0);
-            }, 3000);
-            }
-        } catch (error) {
-            console.error('Error submitting product:', error);
-
-            if (error.name === 'TypeError' && error.message.includes('fetch')) {
-            setErrors({ submit: 'Network error. Please check your connection and try again.' });
-            } else if (error.message.includes('413')) {
-            setErrors({ submit: 'Files too large. Please reduce image sizes and try again.' });
-            } else if (error.message.includes('401') || error.message.includes('403')) {
-            setErrors({ submit: 'Authentication failed. Please log in and try again.' });
-            } else {
-            setErrors({ submit: error.message || 'Failed to save product. Please try again.' });
-            }
-        } finally {
-            setIsLoading(false);
-            setTimeout(() => setUploadProgress(0), 2000);
-        }
-        };
+  const renderBody = () => {
+    if (load.status === "loading") return <LoadingState />;
+    if (load.status === "error") {
+      return (
+        <div className="alert alert-error" role="alert">
+          <i className="fas fa-circle-exclamation" aria-hidden="true" />
+          <span className="grow">{load.message}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey((k) => k + 1)}>
+            Retry
+          </button>
+        </div>
+      );
+    }
+    if (load.status === "notfound") {
+      return (
+        <div className="card card-pad">
+          <EmptyState
+            icon="fa-box-open"
+            title="Product not found"
+            message="This product does not exist or was deleted."
+            actionLabel="Back to dashboard"
+            actionTo="/sellerdashboard"
+          />
+        </div>
+      );
+    }
+    if (load.status === "forbidden") {
+      return (
+        <div className="card card-pad">
+          <EmptyState
+            icon="fa-lock"
+            title="You cannot edit this product"
+            message="You can only edit products that you listed yourself."
+            actionLabel="Back to dashboard"
+            actionTo="/sellerdashboard"
+          />
+        </div>
+      );
+    }
 
     return (
-        <div className="form-container">
-            <div className="form-header">
-                <h1>
-                    <i className={`fas ${isEditMode ? 'fa-edit' : 'fa-plus-circle'}`}></i>{' '}
-                    {isEditMode ? 'Edit Product' : 'Add New Products'}
-                </h1>
-                <p>
-                    {isEditMode
-                        ? 'Update the details below to edit your product'
-                        : 'Fill in the details below to add products to your store'}
-                </p>
-                {!isEditMode && (
-                    <div style={{ marginTop: '1rem', fontSize: '1rem', opacity: 0.9 }}>
-                        <i className="fas fa-layer-group"></i> Managing {products.length} product{products.length > 1 ? 's' : ''}
-                    </div>
-                )}
+      <form ref={formRef} className="layout-sidebar pf-layout" onSubmit={onSubmit} noValidate>
+        <div className="stack pf-main">
+          {isBulk && (
+            <BulkProductTabs
+              products={products}
+              active={index}
+              errors={errors}
+              onSelect={setActive}
+              onAdd={addProduct}
+              onDuplicate={duplicateProduct}
+              onRemove={() => setRemoveOpen(true)}
+            />
+          )}
+          {currentErrors._server && (
+            <div className="alert alert-error" role="alert">
+              <i className="fas fa-circle-exclamation" aria-hidden="true" />
+              <span>{currentErrors._server}</span>
             </div>
-
-            {isEditMode && isLoading && uploadProgress === 0 && (
-                <div style={{ textAlign: 'center', padding: '3rem', fontSize: '1.1rem', color: '#6b7280' }}>
-                    <i className="fas fa-spinner fa-spin" style={{ marginRight: '0.5rem' }}></i>
-                    Loading product data...
-                </div>
-            )}
-
-            {isLoading && uploadProgress > 0 && (
-                <div className="progress-container" style={{ margin: '1rem 0' }}>
-                    <div className="progress-bar" style={{ width: '100%', backgroundColor: '#e5e7eb', borderRadius: '0.5rem', height: '0.5rem' }}>
-                        <div
-                            className="progress-fill"
-                            style={{
-                                width: `${uploadProgress}%`,
-                                backgroundColor: '#3b82f6',
-                                height: '100%',
-                                borderRadius: '0.5rem',
-                                transition: 'width 0.3s ease'
-                            }}
-                        ></div>
-                    </div>
-                    <div style={{ fontSize: '0.875rem', color: '#6b7280', marginTop: '0.25rem' }}>
-                        {isEditMode ? 'Saving...' : 'Uploading...'} {uploadProgress}%
-                    </div>
-                </div>
-            )}
-
-            {!isEditMode && (
-                <div className="product-tabs">
-                    {products.map((product, index) => (
-                        <div
-                            key={product.id}
-                            className={`product-tab ${index === activeProductIndex ? 'active' : ''}`}
-                            onClick={() => setActiveProductIndex(index)}
-                        >
-                            {errors[index] && <div className="tab-error-indicator"></div>}
-                            <div className="product-tab-name">
-                                {product.productname || `Product ${index + 1}`}
-                            </div>
-                            <div className="product-tab-actions">
-                                <button
-                                    type="button"
-                                    className="tab-action-btn duplicate"
-                                    onClick={(e) => { e.stopPropagation(); duplicateProduct(index); }}
-                                    title="Duplicate Product"
-                                >
-                                    <i className="fas fa-copy"></i>
-                                </button>
-                                {products.length > 1 && (
-                                    <button
-                                        type="button"
-                                        className="tab-action-btn remove"
-                                        onClick={(e) => { e.stopPropagation(); removeProduct(index); }}
-                                        title="Remove Product"
-                                    >
-                                        <i className="fas fa-times"></i>
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                    <button
-                        type="button"
-                        className="add-product-tab"
-                        onClick={addProduct}
-                        title="Add New Product"
-                    >
-                        <i className="fas fa-plus"></i> Add Product
-                        <span className="product-counter">{products.length}</span>
-                    </button>
-                </div>
-            )}
-
-            <form className="form-content" onSubmit={handleSubmit}>
-                {successMessage && (
-                    <div className="success-message">
-                        <i className="fas fa-check-circle"></i> {successMessage}
-                    </div>
-                )}
-
-                <div className="form-section">
-                    <h2 className="section-title">
-                        <i className="fas fa-info-circle"></i> Product Information
-                    </h2>
-                    <div className="form-grid">
-                        <div className="form-group">
-                            <label className="form-label">
-                                Product Name <span className="required">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                name="productname"
-                                value={currentProduct.productname}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="Enter product name (3-100 characters)"
-                                maxLength="100"
-                            />
-                            {errors[activeProductIndex]?.productname && (
-                                <div className="error-message">{errors[activeProductIndex].productname}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">
-                                Category <span className="required">*</span>
-                            </label>
-                            <select
-                                name="category"
-                                value={currentProduct.category}
-                                onChange={handleInputChange}
-                                className="form-select"
-                            >
-                                <option value="">Select Category</option>
-                                {categories.map(cat => (
-                                    <option key={cat} value={cat}>{cat}</option>
-                                ))}
-                            </select>
-                            {errors[activeProductIndex]?.category && (
-                                <div className="error-message">{errors[activeProductIndex].category}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Subcategory</label>
-                            <select
-                                name="subcategory"
-                                value={currentProduct.subcategory}
-                                onChange={handleInputChange}
-                                className="form-select"
-                                disabled={!currentProduct.category}
-                            >
-                                <option value="">Select Subcategory</option>
-                                {currentProduct.category && subcategories[currentProduct.category]?.map(sub => (
-                                    <option key={sub} value={sub}>{sub}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Tags (max 20 chars each)</label>
-                            <div className="tag-input-container">
-                                {currentProduct.tags.map((tag, index) => (
-                                    <span key={index} className="tag">
-                                        {tag}
-                                        <button
-                                            type="button"
-                                            className="tag-remove"
-                                            onClick={() => removeTag(tag)}
-                                        >
-                                            ×
-                                        </button>
-                                    </span>
-                                ))}
-                                <input
-                                    type="text"
-                                    className="tag-input"
-                                    placeholder="Add tags (press Enter or comma)"
-                                    value={tagInput}
-                                    onChange={(e) => setTagInput(e.target.value)}
-                                    onKeyDown={handleTagInput}
-                                    maxLength="20"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="form-group full-width">
-                            <label className="form-label">
-                                Product Description <span className="required">*</span>
-                            </label>
-                            <textarea
-                                name="productdescription"
-                                value={currentProduct.productdescription}
-                                onChange={handleInputChange}
-                                className="form-textarea"
-                                placeholder="Describe your product in detail (10-5000 characters)..."
-                                maxLength="5000"
-                                rows="10"
-                            />
-                            <div style={{ fontSize: '0.875rem', color: '#6b7280', marginTop: '0.25rem' }}>
-                                {currentProduct.productdescription.length}/5000 characters
-                            </div>
-                            {errors[activeProductIndex]?.productdescription && (
-                                <div className="error-message">{errors[activeProductIndex].productdescription}</div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="form-section">
-                    <h2 className="section-title">
-                        <i className="fas fa-dollar-sign"></i> Pricing
-                    </h2>
-                    <div className="form-grid">
-                        <div className="form-group">
-                            <label className="form-label">
-                                Product Price <span className="required">*</span>
-                            </label>
-                            <input
-                                type="number"
-                                name="productprice"
-                                value={currentProduct.productprice}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="0.00"
-                                min="0"
-                                step="0.01"
-                            />
-                            {errors[activeProductIndex]?.productprice && (
-                                <div className="error-message">{errors[activeProductIndex].productprice}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Original Price (for discounts)</label>
-                            <input
-                                type="number"
-                                name="originalPrice"
-                                value={currentProduct.originalPrice}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="0.00"
-                                min="0"
-                                step="0.01"
-                            />
-                            {errors[activeProductIndex]?.originalPrice && (
-                                <div className="error-message">{errors[activeProductIndex].originalPrice}</div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="form-section">
-                    <h2 className="section-title">
-                        <i className="fas fa-images"></i> Product Images <span className="required">*</span>
-                    </h2>
-                    <div className="image-upload-section">
-                        <i className="fas fa-cloud-upload-alt" style={{ fontSize: '3rem', color: '#9ca3af', marginBottom: '1rem' }}></i>
-                        <p>
-                            {isEditMode
-                                ? 'Existing images are shown below. Add new ones or remove existing ones.'
-                                : 'Upload product images (1-10 images required)'}
-                        </p>
-                        <p style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '1rem' }}>
-                            Max 5MB each • Supported: JPG, PNG, WebP, GIF
-                        </p>
-                        <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={handleImageUpload}
-                            style={{ display: 'none' }}
-                            id="image-upload"
-                        />
-                        <label htmlFor="image-upload" className="add-image-btn">
-                            <i className="fas fa-plus"></i> Choose Images ({currentProduct.images.length}/10)
-                        </label>
-
-                        {currentProduct.images.length > 0 && (
-                            <div className="image-list">
-                                {currentProduct.images.map((image, index) => (
-                                    <div key={index} className="image-item">
-                                        {isEditMode && (
-                                            <div style={{
-                                                fontSize: '0.65rem',
-                                                fontWeight: 600,
-                                                padding: '2px 6px',
-                                                borderRadius: '4px',
-                                                marginBottom: '4px',
-                                                display: 'inline-block',
-                                                background: image.isExisting ? '#d1fae5' : '#dbeafe',
-                                                color: image.isExisting ? '#065f46' : '#1e40af',
-                                            }}>
-                                                {image.isExisting ? 'Existing' : 'New'}
-                                            </div>
-                                        )}
-                                        <div className="image-preview">
-                                            <img src={image.url} alt={image.alt_text} />
-                                        </div>
-                                        {!image.isExisting && (
-                                            <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.5rem' }}>
-                                                {(image.size / 1024 / 1024).toFixed(2)} MB
-                                            </div>
-                                        )}
-                                        <button
-                                            type="button"
-                                            onClick={() => removeImage(index)}
-                                            className="remove-image"
-                                        >
-                                            Remove
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {errors[activeProductIndex]?.images && (
-                            <div className="error-message">{errors[activeProductIndex].images}</div>
-                        )}
-                    </div>
-                </div>
-
-                <div className="form-section">
-                    <h2 className="section-title">
-                        <i className="fas fa-cogs"></i> Specifications
-                    </h2>
-                    <div className="form-grid">
-                        <div className="form-group">
-                            <label className="form-label">Brand</label>
-                            <input
-                                type="text"
-                                name="specifications.brand"
-                                value={currentProduct.specifications.brand}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="Product brand"
-                                maxLength="50"
-                            />
-                            {errors[activeProductIndex]?.['specifications.brand'] && (
-                                <div className="error-message">{errors[activeProductIndex]['specifications.brand']}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Model</label>
-                            <input
-                                type="text"
-                                name="specifications.model"
-                                value={currentProduct.specifications.model}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="Product model"
-                                maxLength="50"
-                            />
-                            {errors[activeProductIndex]?.['specifications.model'] && (
-                                <div className="error-message">{errors[activeProductIndex]['specifications.model']}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Color</label>
-                            <input
-                                type="text"
-                                name="specifications.color"
-                                value={currentProduct.specifications.color}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="Product color"
-                                maxLength="30"
-                            />
-                            {errors[activeProductIndex]?.['specifications.color'] && (
-                                <div className="error-message">{errors[activeProductIndex]['specifications.color']}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Weight (kg)</label>
-                            <input
-                                type="number"
-                                name="specifications.weight"
-                                value={currentProduct.specifications.weight}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="e.g., 0.5"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Warranty</label>
-                            <input
-                                type="text"
-                                name="specifications.warranty"
-                                value={currentProduct.specifications.warranty}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="e.g., 1 year"
-                                maxLength="100"
-                            />
-                            {errors[activeProductIndex]?.['specifications.warranty'] && (
-                                <div className="error-message">{errors[activeProductIndex]['specifications.warranty']}</div>
-                            )}
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">Dimensions (cm)</label>
-                            <div className="dimensions-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
-                                <input
-                                    type="number"
-                                    name="specifications.dimensions.length"
-                                    value={currentProduct.specifications.dimensions.length}
-                                    onChange={handleInputChange}
-                                    className="form-input"
-                                    placeholder="Length"
-                                    min="0"
-                                    step="0.1"
-                                />
-                                <input
-                                    type="number"
-                                    name="specifications.dimensions.width"
-                                    value={currentProduct.specifications.dimensions.width}
-                                    onChange={handleInputChange}
-                                    className="form-input"
-                                    placeholder="Width"
-                                    min="0"
-                                    step="0.1"
-                                />
-                                <input
-                                    type="number"
-                                    name="specifications.dimensions.height"
-                                    value={currentProduct.specifications.dimensions.height}
-                                    onChange={handleInputChange}
-                                    className="form-input"
-                                    placeholder="Height"
-                                    min="0"
-                                    step="0.1"
-                                />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="form-section">
-                    <h2 className="section-title">
-                        <i className="fas fa-boxes"></i> Stock Management
-                    </h2>
-                    <div className="form-grid">
-                        <div className="form-group">
-                            <label className="form-label">Quantity</label>
-                            <input
-                                type="number"
-                                name="stock.quantity"
-                                value={currentProduct.stock.quantity}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="Available quantity"
-                                min="0"
-                            />
-                            {errors[activeProductIndex]?.['stock.quantity'] && (
-                                <div className="error-message">{errors[activeProductIndex]['stock.quantity']}</div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="form-section">
-                    <h2 className="section-title">
-                        <i className="fas fa-leaf"></i> Eco Details
-                    </h2>
-                    <p className="form-hint">
-                        The eco score, CO₂ savings and ECOZONE listing are generated automatically
-                        from your product name, description, category and tags. Descriptive tags such as
-                        "recycled" or "biodegradable" help the analysis.
-                    </p>
-                </div>
-
-                {errors.submit && (
-                    <div className="error-message" style={{ marginTop: '1rem', textAlign: 'center' }}>
-                        <i className="fas fa-exclamation-triangle"></i> {errors.submit}
-                    </div>
-                )}
-
-                <div className={`form-actions ${isLoading ? 'loading' : ''}`}>
-                    <button
-                        type="button"
-                        onClick={() => isEditMode ? navigate('/sellerdashboard') : window.history.back()}
-                        className="btn btn-secondary"
-                        disabled={isLoading}
-                    >
-                        <i className="fas fa-times"></i> Cancel
-                    </button>
-                    <button
-                        type="submit"
-                        className="btn btn-primary"
-                        disabled={isLoading}
-                    >
-                        <i className={`fas ${isEditMode ? 'fa-save' : 'fa-upload'}`}></i>{' '}
-                        {isLoading
-                            ? (isEditMode ? `Saving... ${uploadProgress}%` : `Uploading... ${uploadProgress}%`)
-                            : (isEditMode ? 'Save Changes' : `Upload ${products.length} Product${products.length > 1 ? 's' : ''}`)}
-                    </button>
-                </div>
-            </form>
+          )}
+          <ProductSections
+            key={current.key}
+            product={current}
+            errors={currentErrors}
+            onChange={patchCurrent}
+            onBlur={blurField}
+          />
         </div>
+        <ProductFormSidebar
+          isEdit={isEdit}
+          isBulk={isBulk}
+          productCount={products.length}
+          imageCount={totalImages}
+          submitting={submitting}
+          progress={progress}
+          formError={formError}
+        />
+      </form>
     );
+  };
+
+  return (
+    <main className="page">
+      <div className="container">
+        <Breadcrumbs items={[{ label: "Seller dashboard", to: "/sellerdashboard" }, { label: pageTitle }]} />
+        <div className="page-header">
+          <div>
+            <h1>{pageTitle}</h1>
+            <p>
+              {isEdit
+                ? "Update the details, images and stock of your listing."
+                : `List one product, or up to ${MAX_BULK_PRODUCTS} at once.`}
+            </p>
+          </div>
+        </div>
+
+        {!isEdit && load.status === "ready" && (
+          <div className="tabs pf-mode-tabs" role="tablist" aria-label="Listing mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isBulk}
+              className={`tab ${!isBulk ? "is-active" : ""}`}
+              onClick={() => changeMode("single")}
+              disabled={submitting}
+            >
+              <i className="fas fa-box" aria-hidden="true" /> Single product
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isBulk}
+              className={`tab ${isBulk ? "is-active" : ""}`}
+              onClick={() => changeMode("bulk")}
+              disabled={submitting}
+            >
+              <i className="fas fa-boxes-stacked" aria-hidden="true" /> Add multiple products
+            </button>
+          </div>
+        )}
+
+        <div className="pf-body">{renderBody()}</div>
+
+        <ConfirmDialog
+          open={removeOpen}
+          title="Remove this product?"
+          message="The details and images you entered for this product will be discarded."
+          confirmLabel="Remove"
+          danger
+          onConfirm={removeProduct}
+          onCancel={() => setRemoveOpen(false)}
+        />
+      </div>
+    </main>
+  );
 };
 
 export default ProductUploadForm;
