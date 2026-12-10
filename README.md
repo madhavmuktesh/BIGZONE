@@ -245,6 +245,15 @@ npm run indexes              # dry run, prints what would change
 npm run indexes -- --apply   # create missing indexes and drop the redundant ones
 ```
 
+### Tests
+```bash
+cd backend
+npm test
+```
+The suite starts a throwaway in-memory MongoDB replica set and a separate copy of the API, so it never touches your configured database. The first run downloads a MongoDB binary. It covers input validation, session revocation, authorization, overselling, concurrent cancels, order idempotency and the seller summary.
+
+Order creation accepts an optional `Idempotency-Key` header (up to 64 characters). Replaying the same key returns the original order instead of creating a second one; the checkout page sends one per checkout attempt.
+
 ### 6. Run the Development Servers
 
 **Backend** (from `backend/` directory):
