@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { apiRequest } from "../../services/api.js";
 import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
 import EmptyState from "../../components/ui/EmptyState.jsx";
 import StatusBadge from "../../components/ui/StatusBadge.jsx";
-import { CancelOrderModal, LineImage, TrackingNumber } from "./OrderParts.jsx";
+import { CancelOrderModal, LineImage, OrderConfirmation, TrackingNumber } from "./OrderParts.jsx";
 import {
   formatDate,
   formatDateTime,
@@ -143,6 +143,7 @@ const DetailsSkeleton = () => (
 
 const OrderDetailsPage = () => {
   const { id } = useParams();
+  const location = useLocation();
   const [state, setState] = useState({ loading: true, error: "", order: null });
   const [cancelOpen, setCancelOpen] = useState(false);
   const { download, busyId } = useInvoiceDownload();
@@ -213,11 +214,14 @@ const OrderDetailsPage = () => {
   const costs = order.costBreakdown || {};
   const address = order.shippingAddress || {};
   const cancelled = order.orderStatus === "cancelled";
+  const justPlaced = Boolean(location.state?.justPlaced) && order.orderStatus === "pending";
 
   return (
     <main className="page">
       <div className="container">
         <Breadcrumbs items={crumbs} />
+
+        {justPlaced && <OrderConfirmation order={order} />}
 
         <div className="page-header">
           <div>

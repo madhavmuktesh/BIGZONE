@@ -14,6 +14,7 @@ const SignIn = () => {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const notice = sessionStorage.getItem("authNotice");
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -59,6 +60,12 @@ const SignIn = () => {
         <h1>Welcome back</h1>
         <p>Sign in to continue to your BIGZONE account.</p>
       </div>
+      {notice && (
+        <div className="alert alert-info" role="status">
+          <i className="fas fa-circle-info" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
 
       <form className="stack" onSubmit={handleSubmit} noValidate>
         {formError && (

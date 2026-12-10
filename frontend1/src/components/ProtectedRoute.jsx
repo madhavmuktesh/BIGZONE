@@ -10,6 +10,7 @@ const ProtectedRoute = () => {
 
   if (!isAuthenticated) {
     sessionStorage.setItem("redirectAfterLogin", location.pathname + location.search);
+    if (!sessionStorage.getItem("authNotice")) sessionStorage.setItem("authNotice", "Sign in to continue.");
     return <Navigate to="/login" replace />;
   }
 

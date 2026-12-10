@@ -14,6 +14,7 @@ import {
   clearCartAPI,
 } from "../services/api.js";
 import { useAuth } from "./AuthContext";
+import { toastAddedToCart } from "../utils/cartToast.js";
 
 const CartContext = createContext();
 
@@ -51,8 +52,31 @@ export const CartProvider = ({ children }) => {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    fetchCart();
-  }, [fetchCart]);
+    let cancelled = false;
+
+    const run = async () => {
+      await fetchCart();
+      if (!isAuthenticated || cancelled) return;
+
+      const raw = sessionStorage.getItem("pendingCartAdd");
+      if (!raw) return;
+      sessionStorage.removeItem("pendingCartAdd");
+
+      try {
+        const pending = JSON.parse(raw);
+        await addItemToCartAPI(pending.productId, pending.quantity || 1);
+        await fetchCart();
+        toastAddedToCart(pending.name, pending.quantity || 1);
+      } catch (err) {
+        setError(err.message);
+      }
+    };
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchCart, isAuthenticated]);
 
   const addItemToCart = useCallback(
     async (productId, quantity = 1) => {

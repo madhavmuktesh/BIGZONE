@@ -9,6 +9,7 @@ export const useAuthSuccess = () => {
   return (user) => {
     const target = sessionStorage.getItem("redirectAfterLogin") || "/";
     sessionStorage.removeItem("redirectAfterLogin");
+    sessionStorage.removeItem("authNotice");
     startTransition(() => {
       login(user);
       navigate(target, { replace: true });

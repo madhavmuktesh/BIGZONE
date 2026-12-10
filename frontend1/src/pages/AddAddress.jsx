@@ -169,7 +169,7 @@ const AddAddressPage = () => {
         body: payload,
       });
       toast.success(isEdit ? "Address updated" : "Address saved");
-      navigate(redirectTarget(), { replace: true });
+      navigate(redirectTarget(), { replace: true, state: location.state?.fromState });
     } catch (err) {
       setFormError(err.message || "Could not save the address.");
       setSaving(false);

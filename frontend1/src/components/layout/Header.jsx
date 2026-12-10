@@ -271,11 +271,19 @@ const Header = () => {
   const [city, setCity] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [compact, setCompact] = useState(false);
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 8);
+      if (y > lastY + 6 && y > 160) setCompact(true);
+      else if (y < lastY - 6 || y < 160) setCompact(false);
+      lastY = y;
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -309,7 +317,7 @@ const Header = () => {
   };
 
   return (
-    <header className={`header ${scrolled ? "is-scrolled" : ""}`}>
+    <header className={`header ${scrolled ? "is-scrolled" : ""} ${compact ? "is-compact" : ""}`}>
       <div className="container header-main">
         <button
           type="button"

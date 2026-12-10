@@ -1498,3 +1498,32 @@
     opacity: 1;
   }
 }
+
+.toast-action {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.toast-link {
+  color: #7ae582;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toast-link:hover {
+  color: #b8ffe0;
+}
+
+@media (max-width: 860px) {
+  .header {
+    transition: transform var(--t-base) var(--ease), border-color var(--t-base) var(--ease),
+      box-shadow var(--t-base) var(--ease);
+  }
+
+  .header.is-compact:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+}

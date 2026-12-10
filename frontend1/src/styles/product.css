@@ -1282,3 +1282,66 @@
     display: none;
   }
 }
+
+.pd-assure {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.88rem;
+}
+
+.pd-assure i {
+  width: 1.2em;
+  margin-right: var(--space-2);
+  color: var(--primary);
+  text-align: center;
+}
+
+.pd-sticky-bar {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .pd-sticky-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--gutter) calc(var(--space-3) + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.1);
+    transform: translateY(110%);
+    transition: transform var(--t-base) var(--ease);
+  }
+
+  .pd-sticky-bar.is-visible {
+    transform: translateY(0);
+  }
+
+  .pd-sticky-price {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    margin-right: auto;
+  }
+
+  .pd-sticky-price strong {
+    font-size: 1.1rem;
+  }
+
+  .pd-sticky-price span {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+}

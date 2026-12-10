@@ -98,6 +98,7 @@ const AddressCard = ({ address, selected, onSelect }) => (
 );
 
 const AddressSection = ({ state, selectedId, onSelect, onRetry }) => {
+  const location = useLocation();
   const { loading, error, addresses } = state;
 
   return (
@@ -107,7 +108,7 @@ const AddressSection = ({ state, selectedId, onSelect, onRetry }) => {
         title="Delivery address"
         action={
           addresses.length > 0 ? (
-            <Link to="/addaddress" className="btn btn-soft btn-sm">
+            <Link to="/addaddress" state={{ from: "/checkout", fromState: location.state }} className="btn btn-soft btn-sm">
               <i className="fas fa-plus" aria-hidden="true" /> Add new
             </Link>
           ) : null
@@ -137,7 +138,7 @@ const AddressSection = ({ state, selectedId, onSelect, onRetry }) => {
       {!loading && !error && addresses.length === 0 && (
         <div className="co-no-address">
           <p className="muted">You have no saved addresses. Add one so we know where to deliver.</p>
-          <Link to="/addaddress" className="btn btn-primary">
+          <Link to="/addaddress" state={{ from: "/checkout", fromState: location.state }} className="btn btn-primary">
             <i className="fas fa-plus" aria-hidden="true" /> Add an address
           </Link>
         </div>
@@ -314,7 +315,7 @@ const CheckoutPage = () => {
           });
 
       toast.success("Order placed successfully");
-      navigate(`/orders/${data.order._id}`, { replace: true });
+      navigate(`/orders/${data.order._id}`, { replace: true, state: { justPlaced: true } });
       if (!buyNow) fetchCart();
     } catch (err) {
       setOrderError(err.message || "We could not place your order. Please try again.");
@@ -384,7 +385,7 @@ const CheckoutPage = () => {
       : "";
 
   return (
-    <main className="page">
+    <main className="page co-page-pad">
       <div className="container">
         <Breadcrumbs items={crumbs} />
         <div className="page-header">
@@ -459,6 +460,21 @@ const CheckoutPage = () => {
             <EcoCartSummary items={lines} />
           </aside>
         </div>
+      </div>
+
+      <div className="co-mobile-bar">
+        <div className="co-mobile-total">
+          <span>Total</span>
+          <strong>{formatMoney(costs.total)}</strong>
+        </div>
+        <button
+          type="button"
+          className={`btn btn-primary btn-lg ${placing ? "is-loading" : ""}`}
+          onClick={placeOrder}
+          disabled={placeDisabled}
+        >
+          <i className="fas fa-lock" aria-hidden="true" /> Place order
+        </button>
       </div>
     </main>
   );

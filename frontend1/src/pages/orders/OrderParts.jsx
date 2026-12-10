@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import Modal from "../../components/ui/Modal.jsx";
 import { apiRequest } from "../../services/api.js";
 import { FREE_SHIPPING_THRESHOLD } from "../../constants.js";
-import { calcCosts, formatMoney } from "./orderUtils.js";
+import { calcCosts, formatMoney, orderCode } from "./orderUtils.js";
 import "../../styles/orders.css";
 
 export const CostSummary = ({ subtotal, itemCount, children }) => {
@@ -178,3 +179,26 @@ export const LineImage = ({ src, alt, className = "thumb" }) =>
       <i className="fas fa-image" />
     </span>
   );
+
+export const OrderConfirmation = ({ order }) => (
+  <section className="ord-confirm" role="status">
+    <span className="ord-confirm-icon" aria-hidden="true">
+      <i className="fas fa-check" />
+    </span>
+    <div className="ord-confirm-body">
+      <h2>Thank you, your order is confirmed</h2>
+      <p>
+        Order {orderCode(order)} has been sent to the seller. You pay {formatMoney(order.totalCost)} in cash when it
+        is delivered.
+      </p>
+      <ol className="ord-confirm-steps">
+        <li>The seller confirms your order</li>
+        <li>It ships and the tracking number appears on this page</li>
+        <li>You pay on delivery</li>
+      </ol>
+    </div>
+    <Link to="/search" className="btn btn-primary ord-confirm-cta">
+      Continue shopping
+    </Link>
+  </section>
+);
