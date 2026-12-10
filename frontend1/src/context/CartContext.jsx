@@ -29,7 +29,6 @@ export const useCart = () => {
 export const CartProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState({ items: [], totalPrice: 0 });
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const clearError = useCallback(() => setError(null), []);
@@ -39,15 +38,12 @@ export const CartProvider = ({ children }) => {
       setCart({ items: [], totalPrice: 0 });
       return;
     }
-    setLoading(true);
     setError(null);
     try {
       const response = await fetchCartAPI();
       setCart(response?.cart ?? { items: [], totalPrice: 0 });
     } catch (err) {
       setError(err.message);
-    } finally {
-      setLoading(false);
     }
   }, [isAuthenticated]);
 
@@ -83,7 +79,6 @@ export const CartProvider = ({ children }) => {
       if (!isAuthenticated) {
         throw new Error("Please sign in to add items to your cart.");
       }
-      setLoading(true);
       setError(null);
       try {
         await addItemToCartAPI(productId, quantity);
@@ -92,8 +87,6 @@ export const CartProvider = ({ children }) => {
       } catch (err) {
         setError(err.message);
         throw err;
-      } finally {
-        setLoading(false);
       }
     },
     [isAuthenticated, fetchCart]
@@ -104,7 +97,6 @@ export const CartProvider = ({ children }) => {
       if (!isAuthenticated) {
         throw new Error("Please sign in to modify your cart.");
       }
-      setLoading(true);
       setError(null);
       try {
         await removeItemFromCartAPI(productId);
@@ -112,8 +104,6 @@ export const CartProvider = ({ children }) => {
       } catch (err) {
         setError(err.message);
         throw err;
-      } finally {
-        setLoading(false);
       }
     },
     [isAuthenticated, fetchCart]
@@ -124,7 +114,6 @@ export const CartProvider = ({ children }) => {
       if (!isAuthenticated) {
         throw new Error("Please sign in to update cart.");
       }
-      setLoading(true);
       setError(null);
       try {
         await updateItemQuantityAPI(productId, quantity);
@@ -132,8 +121,6 @@ export const CartProvider = ({ children }) => {
       } catch (err) {
         setError(err.message);
         throw err;
-      } finally {
-        setLoading(false);
       }
     },
     [isAuthenticated, fetchCart]
@@ -143,7 +130,6 @@ export const CartProvider = ({ children }) => {
     if (!isAuthenticated) {
       throw new Error("Please sign in to clear your cart.");
     }
-    setLoading(true);
     setError(null);
     try {
       await clearCartAPI();
@@ -151,8 +137,6 @@ export const CartProvider = ({ children }) => {
     } catch (err) {
       setError(err.message);
       throw err;
-    } finally {
-      setLoading(false);
     }
   }, [isAuthenticated, fetchCart]);
 
@@ -166,7 +150,6 @@ export const CartProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       cart,
-      loading,
       error,
       cartCount,
       cartTotal,
@@ -179,7 +162,6 @@ export const CartProvider = ({ children }) => {
     }),
     [
       cart,
-      loading,
       error,
       cartCount,
       cartTotal,

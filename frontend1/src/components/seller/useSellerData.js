@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest } from "../../services/api.js";
+import { apiRequest, fetchAllPages } from "../../services/api.js";
 
 export const useMyProducts = () => {
   const [state, setState] = useState({ items: [], loading: true, error: "" });
@@ -7,8 +7,8 @@ export const useMyProducts = () => {
   const load = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true, error: "" }));
     try {
-      const data = await apiRequest("/products/my-products");
-      setState({ items: data.products || [], loading: false, error: "" });
+      const items = await fetchAllPages("/products/my-products");
+      setState({ items, loading: false, error: "" });
     } catch (error) {
       setState((prev) => ({ ...prev, loading: false, error: error.message }));
     }

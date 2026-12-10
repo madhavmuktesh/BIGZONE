@@ -66,7 +66,12 @@ const SellerDashboard = () => {
           {tab === "products" ? (
             <ProductsTab products={products} onReload={products.reload} onDeleted={products.removeLocal} />
           ) : (
-            <OrdersTab onOrdersChanged={orderSummary.reload} />
+            <OrdersTab
+              onOrdersChanged={() => {
+                orderSummary.reload();
+                products.reload();
+              }}
+            />
           )}
         </div>
       </div>

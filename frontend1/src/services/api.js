@@ -30,6 +30,20 @@ const request = async (path, { method = "GET", body, headers } = {}) => {
 
 export const apiRequest = request;
 
+export const fetchAllPages = async (path, key = "products", pageSize = 500) => {
+  const items = [];
+  let page = 1;
+  let hasNext = true;
+  while (hasNext && page <= 50) {
+    const separator = path.includes("?") ? "&" : "?";
+    const data = await request(`${path}${separator}page=${page}&limit=${pageSize}`);
+    items.push(...(data[key] || []));
+    hasNext = Boolean(data.pagination?.hasNextPage);
+    page += 1;
+  }
+  return items;
+};
+
 export const loginAPI = (credentials) => request("/users/login", { method: "POST", body: credentials });
 export const registerAPI = (userData) => request("/users/register", { method: "POST", body: userData });
 export const logoutAPI = () => request("/users/logout", { method: "POST" });

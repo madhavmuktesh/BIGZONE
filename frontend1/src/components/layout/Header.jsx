@@ -266,7 +266,7 @@ const Header = () => {
   const { isAuthenticated, user, logout } = useAuth();
   const { cartCount } = useCart();
   const { count: wishlistCount } = useWishlist();
-  const { pathname } = useLocation();
+  const { pathname, key: locationKey } = useLocation();
   const navigate = useNavigate();
   const [city, setCity] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -290,6 +290,7 @@ const Header = () => {
   }, []);
 
   const inAddressArea = /^\/(address|addaddress)/.test(pathname);
+  const addressRefreshKey = inAddressArea ? locationKey : "";
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -309,7 +310,7 @@ const Header = () => {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, inAddressArea]);
+  }, [isAuthenticated, inAddressArea, addressRefreshKey]);
 
   const signOut = async () => {
     setMenuOpen(false);

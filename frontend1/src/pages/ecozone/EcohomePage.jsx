@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import EmptyState from "../../components/ui/EmptyState.jsx";
 import ProductGrid from "../../components/ProductGrid.jsx";
 import EcoUserImpact from "../../components/product/EcoUserImpact.jsx";
-import { apiRequest } from "../../services/api.js";
+import { fetchAllPages } from "../../services/api.js";
 import { categoryIcon } from "../../constants.js";
 import "../../styles/product.css";
 
@@ -77,8 +77,7 @@ const EcohomePage = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest("/products/ecozone");
-      setProducts(data.products || []);
+      setProducts(await fetchAllPages("/products/ecozone"));
     } catch (err) {
       setError(err.message || "Could not load eco products.");
     } finally {
