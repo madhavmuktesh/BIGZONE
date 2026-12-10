@@ -13,13 +13,31 @@ import Address from "../models/Address.js";
  *   npm run indexes -- --apply      create missing indexes and drop the redundant ones below
  *
  * An index that conflicts with an existing one (e.g. a different text index) is reported and skipped.
- * Only the indexes listed in REDUNDANT are ever dropped; each is a strict prefix of a
- * compound index the models now declare, so no query loses index support.
+ * Only the indexes listed in REDUNDANT are ever dropped: strict prefixes of compound indexes
+ * the models declare, plus legacy single-field indexes that no current query can use.
  * Rollback: re-create a dropped index with db.<collection>.createIndex(<key>).
  */
 
 const REDUNDANT = {
-  orders: ["userId_1", "orderStatus_1", "orderPlacedAt_1", "invoiceNumber_1", "orderStatus_1_orderPlacedAt_-1"],
+  orders: [
+    "userId_1",
+    "orderStatus_1",
+    "orderPlacedAt_1",
+    "invoiceNumber_1",
+    "orderStatus_1_orderPlacedAt_-1",
+    "products.product_1",
+  ],
+  products: [
+    "category_1",
+    "createdBy_1",
+    "subcategory_1",
+    "category_1_subcategory_1",
+    "specifications.model_1",
+    "specifications.brand_1",
+    "specifications.brand_1_category_1",
+    "productprice_1_category_1",
+    "tags_1",
+  ],
 };
 
 const MODELS = { users: User, products: Product, orders: Order, carts: Cart, addresses: Address };
