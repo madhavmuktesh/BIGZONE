@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import "../../styles/checkoutpage.css";
@@ -92,7 +92,7 @@ const CheckoutPage = () => {
 
     if (!user || !token) {
       toast.error("Please sign in to checkout");
-      navigate("/signin");
+      navigate("/login");
       return;
     }
 
@@ -231,7 +231,6 @@ const CheckoutPage = () => {
 
   return (
     <div className="cart-page-body">
-      <Toaster position="top-center" reverseOrder={false} />
 
       <main className="cart-container">
         <div className="breadcrumbs">

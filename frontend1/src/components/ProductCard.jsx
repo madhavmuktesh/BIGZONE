@@ -24,7 +24,7 @@ const ProductCard = ({ product }) => {
 
     if (!isAuthenticated) {
       toast.error('Please sign in to add items to cart!');
-      navigate('/signin');
+      navigate('/login');
       return;
     }
 

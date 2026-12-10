@@ -34,9 +34,6 @@ const ProductUploadForm = () => {
         stock: {
             quantity: 1
         },
-        ecoScore: 0,
-        co2SavedKg: 0,
-        isEcoFriendly: false,
     });
 
     const [products, setProducts] = useState([getEmptyProduct()]);
@@ -100,9 +97,6 @@ const ProductUploadForm = () => {
                 stock: {
                 quantity: p.stock?.quantity ?? 1,
                 },
-                ecoScore: p.ecoScore ?? 0,
-                co2SavedKg: p.co2SavedKg ?? 0,
-                isEcoFriendly: p.isEcoFriendly || false,
             }]);
             } catch (err) {
             console.error('Error fetching product:', err);
@@ -404,11 +398,6 @@ const ProductUploadForm = () => {
 
             submitProduct.stock = JSON.stringify(product.stock);
 
-            // Eco fields
-            if (product.ecoScore) submitProduct.ecoScore = product.ecoScore;
-            if (product.co2SavedKg) submitProduct.co2SavedKg = product.co2SavedKg;
-            submitProduct.isEcoFriendly = product.isEcoFriendly;
-
             return submitProduct;
         });
     };
@@ -453,9 +442,6 @@ const ProductUploadForm = () => {
             }
 
             formData.append('stock', JSON.stringify(product.stock));
-            formData.append('ecoScore', product.ecoScore || 0);
-            formData.append('co2SavedKg', product.co2SavedKg || 0);
-            formData.append('isEcoFriendly', product.isEcoFriendly || false);
 
             const hasSpecs = Object.values(product.specifications).some(value => {
                 if (typeof value === 'object') {
@@ -1065,54 +1051,15 @@ const ProductUploadForm = () => {
                     </div>
                 </div>
 
-                {/* Eco Details */}
                 <div className="form-section">
                     <h2 className="section-title">
                         <i className="fas fa-leaf"></i> Eco Details
                     </h2>
-                    <div className="form-grid">
-                        <div className="form-group">
-                            <label className="form-label">Eco Score (0-100)</label>
-                            <input
-                                type="number"
-                                name="ecoScore"
-                                value={currentProduct.ecoScore}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="0"
-                                min="0"
-                                max="100"
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label className="form-label">CO₂ Saved (kg)</label>
-                            <input
-                                type="number"
-                                name="co2SavedKg"
-                                value={currentProduct.co2SavedKg}
-                                onChange={handleInputChange}
-                                className="form-input"
-                                placeholder="0.00"
-                                min="0"
-                                step="0.01"
-                            />
-                        </div>
-
-                        <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', paddingTop: '1.5rem' }}>
-                            <input
-                                type="checkbox"
-                                name="isEcoFriendly"
-                                id="isEcoFriendly"
-                                checked={currentProduct.isEcoFriendly}
-                                onChange={handleInputChange}
-                                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                            />
-                            <label htmlFor="isEcoFriendly" className="form-label" style={{ margin: 0, cursor: 'pointer' }}>
-                                Mark as Eco-Friendly Product
-                            </label>
-                        </div>
-                    </div>
+                    <p className="form-hint">
+                        The eco score, CO₂ savings and ECOZONE listing are generated automatically
+                        from your product name, description, category and tags. Descriptive tags such as
+                        "recycled" or "biodegradable" help the analysis.
+                    </p>
                 </div>
 
                 {errors.submit && (

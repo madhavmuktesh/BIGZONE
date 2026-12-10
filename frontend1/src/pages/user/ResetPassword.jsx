@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 
 const ResetPassword = () => {
     // This grabs the token parameter from the URL
@@ -37,7 +37,7 @@ const ResetPassword = () => {
                 toast.success("Password reset successfully!");
                 // Give the toast a second to show before navigating
                 setTimeout(() => {
-                    navigate('/signin');
+                    navigate('/login');
                 }, 2000);
             } else {
                 throw new Error(data.message || "Invalid or expired token");
@@ -51,7 +51,6 @@ const ResetPassword = () => {
 
     return (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
-            <Toaster position="top-center" />
             <div style={{ maxWidth: '400px', width: '100%', padding: '30px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', borderRadius: '8px', backgroundColor: '#fff' }}>
                 <h2 style={{ textAlign: 'center', marginBottom: '20px' }}>Create New Password</h2>
                 
@@ -83,7 +82,7 @@ const ResetPassword = () => {
                 </form>
                 
                 <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                    <Link to="/signin" style={{ color: '#0066cc', textDecoration: 'none' }}>Back to Sign In</Link>
+                    <Link to="/login" style={{ color: '#0066cc', textDecoration: 'none' }}>Back to Sign In</Link>
                 </div>
             </div>
         </div>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
 import "../styles/SellerDashboard.css";
 
@@ -158,7 +158,7 @@ const SellerDashboard = () => {
   useEffect(() => {
     if (!loading && !user) {
       toast.error("Please sign in to continue.");
-      navigate("/signin");
+      navigate("/login");
       return;
     }
 
@@ -311,7 +311,6 @@ const SellerDashboard = () => {
 
   return (
     <div className="seller-dashboard seller-dashboard-page">
-      <Toaster position="top-center" />
 
       <div className="seller-dashboard-header">
         <div>

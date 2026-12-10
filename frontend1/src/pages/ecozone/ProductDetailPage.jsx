@@ -89,7 +89,7 @@ const ProductDetailPage = () => {
 
     if (!isAuthenticated) {
       toast.error("Please sign in to add items to cart");
-      navigate("/signin");
+      navigate("/login");
       return;
     }
 
@@ -271,7 +271,7 @@ const ProductDetailPage = () => {
                 <ShieldCheck size={18} />
                 <div>
                   <strong>Trusted creator</strong>
-                  <span>{product?.createdBy?.username || "Seller"}</span>
+                  <span>{product?.createdBy?.fullname || "Seller"}</span>
                 </div>
               </div>
               <div className="eco-info-box">

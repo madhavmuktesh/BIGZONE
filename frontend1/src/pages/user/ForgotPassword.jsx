@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import toast, { Toaster } from 'react-hot-toast';
+import { Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 // Use your standard authentication styling if you have a specific CSS file for login/register
 //import '../styles/auth.css'; 
 
 const ForgotPassword = () => {
+    const navigate = useNavigate();
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -73,7 +74,6 @@ const ForgotPassword = () => {
                 </div>
                 </div>
             </header>
-            <Toaster position="top-center" />
             <div style={{ maxWidth: '400px', width: '100%', padding: '30px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', borderRadius: '8px', backgroundColor: '#fff' }}>
                 <h2 style={{ textAlign: 'center', marginBottom: '10px' }}>Forgot Password?</h2>
                 
@@ -85,7 +85,7 @@ const ForgotPassword = () => {
                         <p style={{ fontSize: '0.9rem', color: '#666' }}>
                             <em>Developer Note: Check your backend terminal console for the link while in development mode!</em>
                         </p>
-                        <Link to="/signin" className="btn btn-primary" style={{ display: 'block', marginTop: '20px', textAlign: 'center', textDecoration: 'none' }}>
+                        <Link to="/login" className="btn btn-primary" style={{ display: 'block', marginTop: '20px', textAlign: 'center', textDecoration: 'none' }}>
                             Back to Sign In
                         </Link>
                     </div>
@@ -113,7 +113,7 @@ const ForgotPassword = () => {
                             </button>
                         </form>
                         <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                            <Link to="/signin" style={{ color: '#0066cc', textDecoration: 'none' }}>Remembered it? Sign in here.</Link>
+                            <Link to="/login" style={{ color: '#0066cc', textDecoration: 'none' }}>Remembered it? Sign in here.</Link>
                         </div>
                     </>
                 )}

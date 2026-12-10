@@ -171,7 +171,7 @@ export default function ProductPage() {
   const [product, setProduct]                 = useState(null);
   const [loading, setLoading]                 = useState(true);
   const [error, setError]                     = useState(null);
-  const [quantity, setQuantity]               = useState(1);
+  const [quantity] = useState(1);
   const [openFAQIndex, setOpenFAQIndex]       = useState(null);
   const [isStickyVisible, setIsStickyVisible] = useState(false);
   const [buyNowLoading, setBuyNowLoading]     = useState(false);
@@ -214,7 +214,7 @@ export default function ProductPage() {
   const handleAddToCart = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to add items to cart!');
-      navigate('/signin');
+      navigate('/login');
       return;
     }
     try {
@@ -242,7 +242,7 @@ export default function ProductPage() {
   const handleBuyNow = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to continue');
-      navigate('/signin');
+      navigate('/login');
       return;
     }
     try {
@@ -370,7 +370,7 @@ export default function ProductPage() {
                   <div key={review._id} className="review-item">
                     <div className="review-header">
                       <span className="reviewer-name">
-                        {review.user?.username || review.user?.fullname || 'Verified Buyer'}
+                        {review.user?.fullname || 'Verified Buyer'}
                       </span>
                       <span className="review-rating">{'★'.repeat(review.rating)}</span>
                     </div>

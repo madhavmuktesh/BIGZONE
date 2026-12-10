@@ -4,19 +4,9 @@ import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
+import { formatINR, getDiscountPercent as computeDiscount } from "../utils/format.js";
 import "../styles/searchresults.css";
 
-const formatINR = (n) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(n ?? 0);
-
-const computeDiscount = (mrp, price) => {
-  if (!mrp || !price || mrp <= 0 || price <= 0 || price >= mrp) return 0;
-  return Math.round(((mrp - price) / mrp) * 100);
-};
 
 const SearchResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -47,11 +37,7 @@ const SearchResults = () => {
         params.set("page", String(currentPage));
         params.set("limit", "12");
 
-        const endpoint = query.trim()
-          ? `/api/v1/products/search?${params.toString()}`
-          : `/api/v1/products?${params.toString()}`;
-
-        const res = await axios.get(endpoint);
+        const res = await axios.get(`/api/v1/products/search?${params.toString()}`);
         const list = res.data.products || [];
 
         setProducts(list);
@@ -101,7 +87,7 @@ const SearchResults = () => {
     if (!isAuthenticated) {
       toast.error("Please sign in to add items to cart!");
       sessionStorage.setItem("redirectAfterLogin", "/cart");
-      navigate("/signin");
+      navigate("/login");
       return;
     }
 

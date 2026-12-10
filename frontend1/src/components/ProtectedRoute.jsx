@@ -1,14 +1,19 @@
-import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext'; // 1. Import the useAuth hook
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const ProtectedRoute = () => {
-    // 2. Get the authentication status from our context
-    const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
 
-    // 3. The rest of the logic remains the same.
-    // If authenticated, show the requested page. Otherwise, redirect to signin.
-    return isAuthenticated ? <Outlet /> : <Navigate to="/signin" replace />;
+  if (loading) return <LoadingScreen />;
+
+  if (!isAuthenticated) {
+    sessionStorage.setItem("redirectAfterLogin", location.pathname + location.search);
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
 };
 
 export default ProtectedRoute;

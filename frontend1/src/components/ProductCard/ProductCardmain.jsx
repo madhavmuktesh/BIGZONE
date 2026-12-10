@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useCart } from "../../context/CartContext.jsx";
 import { renderStars } from "../../utils/starRating.jsx";
+import { formatINR, getDiscountPercent } from "../../utils/format.js";
 import "../ProductCard/ProductCard.css";
 
 const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
@@ -13,10 +14,9 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
 
   if (!product) return null;
 
-  const discount = product.originalPrice
-    ? Math.round((1 - product.productprice / product.originalPrice) * 100)
-    : 0;
+  const discount = getDiscountPercent(product.originalPrice, product.productprice);
 
+  const inStock = (product.stock?.quantity ?? 1) > 0;
   const rating = product.reviewStats?.averageRating || 0;
   const reviewCount = product.reviewStats?.totalReviews || 0;
   const imageUrl =
@@ -36,7 +36,7 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
     if (!isAuthenticated) {
       toast.error("Please sign in to add items to cart!");
       sessionStorage.setItem("redirectAfterLogin", "/cart");
-      navigate("/signin");
+      navigate("/login");
       return;
     }
 
@@ -74,6 +74,7 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
           src={imageUrl}
           alt={product.productname || "Product"}
           className="product-card-main-image"
+          loading="lazy"
         />
 
         {discount > 0 && (
@@ -108,12 +109,12 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
 
         <div className="product-card-main-pricing">
           <span className="product-card-main-price">
-            ${product.productprice ?? "N/A"}
+            {formatINR(product.productprice)}
           </span>
 
           {product.originalPrice && (
             <span className="product-card-main-original-price">
-              ${product.originalPrice}
+              {formatINR(product.originalPrice)}
             </span>
           )}
         </div>
@@ -121,10 +122,10 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
         <button
           className="product-card-main-add-to-cart-button"
           onClick={handleAddToCart}
-          disabled={loading}
+          disabled={loading || !inStock}
           type="button"
         >
-          {loading ? "Adding..." : "Add to Cart"}
+          {!inStock ? "Out of stock" : loading ? "Adding..." : "Add to Cart"}
         </button>
       </div>
     </div>

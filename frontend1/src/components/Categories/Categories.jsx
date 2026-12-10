@@ -6,8 +6,7 @@ const Categories = ({ categories = [] }) => {
   const navigate = useNavigate();
 
   const goToCategory = (name) => {
-    const qs = new URLSearchParams({ category: name }).toString();
-    navigate(`/search?query=${encodeURIComponent(name)}`);
+    navigate(`/search?${new URLSearchParams({ category: name })}`);
   };
 
   if (!categories.length) return null;

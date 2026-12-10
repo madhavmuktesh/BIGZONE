@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import '../../styles/cart.css';
@@ -233,7 +233,7 @@ const Cart = () => {
   useEffect(() => {
     if (!loading && isAuthenticated === false) {
       toast.error('Please sign in to access your cart');
-      navigate('/signin');
+      navigate('/login');
     }
   }, [isAuthenticated, loading, navigate]);
 
@@ -358,7 +358,6 @@ const Cart = () => {
 
   return (
     <div className="cart-page-body">
-      <Toaster position="top-center" reverseOrder={false} />
 
       <main className="cart-container">
         <div className="breadcrumbs">

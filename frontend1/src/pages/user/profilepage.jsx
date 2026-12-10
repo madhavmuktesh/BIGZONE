@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import '../../styles/profilepage.css';
 import { useNavigate } from 'react-router-dom';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 
 // ─── Eco Score Badge ──────────────────────────────────────────────────────────
 const EcoScoreBadge = ({ score }) => {
@@ -147,12 +147,15 @@ const ProfilePage = () => {
     if (!window.confirm('PERMANENT ACTION: Are you sure you want to delete your account?')) return;
     setIsDeletingAccount(true);
     try {
-      const res = await fetch('/api/v1/users/delete-account', {
-        method: 'POST',
+      const res = await fetch('/api/v1/users/account', {
+        method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: deletePassword }),
       });
-      if (!res.ok) throw new Error('Deletion failed');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || 'Deletion failed');
+      }
       toast.success('Account deleted successfully');
       await logout();
       navigate('/');
@@ -168,7 +171,6 @@ const ProfilePage = () => {
 
   return (
     <div className="profile-body">
-      <Toaster position="top-right" />
 
       <main className="main-container">
         {/* ── Hero ── */}

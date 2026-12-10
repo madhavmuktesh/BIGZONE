@@ -86,7 +86,7 @@ export default function RegisterPage() {
       setTimeout(() => {
         navigate("/login");
       }, 1200);
-    } catch (err) {
+    } catch {
       setServerMessage("Network error. Please try again.");
       setServerMessageType("error");
     }
@@ -240,7 +240,7 @@ export default function RegisterPage() {
           </form>
 
           <p className="form-helper">
-            Already have an account? <Link to="/signin">Sign in</Link>
+            Already have an account? <Link to="/login">Sign in</Link>
           </p>
         </div>
       </div>
