@@ -32,7 +32,7 @@ export const CostSummary = ({ subtotal, itemCount, children }) => {
           </span>
         </div>
       </div>
-      <hr className="divider" style={{ margin: 0 }} />
+      <hr className="divider ord-flush" />
       <div className="summary-row total">
         <span>Total</span>
         <span>{formatMoney(costs.total)}</span>

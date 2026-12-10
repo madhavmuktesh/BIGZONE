@@ -14,11 +14,11 @@ const BLOCKING = ["PRODUCT_REMOVED", "OUT_OF_STOCK", "INSUFFICIENT_STOCK"];
 const REMOVABLE = ["PRODUCT_REMOVED", "OUT_OF_STOCK"];
 
 const CartSkeleton = () => (
-  <div className="layout-sidebar" aria-busy="true" aria-label="Loading your cart">
+  <div className="ord-layout" aria-busy="true" aria-label="Loading your cart">
     <div className="card cart-list">
       {[0, 1, 2].map((i) => (
         <div key={i} className="cart-item">
-          <div className="skeleton cart-skel-thumb" />
+          <div className="skeleton cart-skel-thumb cart-item-thumb" />
           <div className="cart-item-info">
             <div className="skeleton skeleton-line" />
             <div className="skeleton skeleton-line short" />
@@ -76,11 +76,13 @@ const CartItem = ({ item, busy, onQuantity, onRemove, onFixQuantity, onAcceptPri
   return (
     <li className={`cart-item ${blocked ? "is-blocked" : ""}`}>
       {details ? (
-        <Link to={`/products/${item.product}`} aria-label={name}>
+        <Link to={`/products/${item.product}`} aria-label={name} className="cart-item-thumb">
           <LineImage src={productImage(details)} alt={name} className="thumb thumb-lg" />
         </Link>
       ) : (
-        <LineImage src="" alt="" className="thumb thumb-lg" />
+        <span className="cart-item-thumb">
+          <LineImage src="" alt="" className="thumb thumb-lg" />
+        </span>
       )}
 
       <div className="cart-item-info">
@@ -126,18 +128,18 @@ const CartItem = ({ item, busy, onQuantity, onRemove, onFixQuantity, onAcceptPri
         )}
       </div>
 
-      <div className="cart-item-side">
-        <strong className="cart-item-total">{item.itemTotal > 0 ? formatMoney(item.itemTotal) : "-"}</strong>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm cart-remove"
-          onClick={() => onRemove(item)}
-          disabled={busy}
-          aria-label={`Remove ${name} from cart`}
-        >
-          <i className="far fa-trash-can" aria-hidden="true" /> Remove
-        </button>
-      </div>
+      <strong className="cart-item-total">{item.itemTotal > 0 ? formatMoney(item.itemTotal) : "-"}</strong>
+
+      <button
+        type="button"
+        className="btn btn-ghost btn-icon cart-remove"
+        onClick={() => onRemove(item)}
+        disabled={busy}
+        aria-label={`Remove ${name} from cart`}
+        title="Remove"
+      >
+        <i className="far fa-trash-can" aria-hidden="true" />
+      </button>
     </li>
   );
 };
@@ -316,7 +318,7 @@ const Cart = () => {
           </div>
         )}
 
-        <div className="layout-sidebar">
+        <div className="ord-layout">
           <ul className="card cart-list" aria-label="Cart items">
             {items.map((item) => (
               <CartItem
@@ -331,7 +333,7 @@ const Cart = () => {
             ))}
           </ul>
 
-          <aside className="stack sticky" aria-label="Order summary">
+          <aside className="stack ord-sticky" aria-label="Order summary">
             <div className="card card-pad">
               <h2 className="card-title">Order summary</h2>
               <CostSummary subtotal={subtotal} itemCount={unitCount}>

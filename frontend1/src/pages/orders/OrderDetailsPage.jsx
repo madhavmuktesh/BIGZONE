@@ -90,7 +90,7 @@ const ItemsTable = ({ order }) => (
             <tr key={`${product?._id || "removed"}-${index}`}>
               <td>
                 <div className="ord-product-cell">
-                  <LineImage src={productImage(product)} alt={product ? name : ""} />
+                  <LineImage src={productImage(product)} alt={product ? name : ""} className="thumb ord-thumb" />
                   {product ? (
                     <Link to={`/products/${product._id}`} className="ord-item-name">
                       {name}
@@ -134,9 +134,9 @@ const History = ({ history }) => {
 const DetailsSkeleton = () => (
   <div className="stack" aria-busy="true" aria-label="Loading order">
     <div className="skeleton ord-skel-body" />
-    <div className="layout-sidebar">
-      <div className="skeleton ord-skel-tall" />
-      <div className="skeleton ord-skel-tall" />
+    <div className="ord-detail-grid">
+      <div className="skeleton ord-skel-tall ord-d-items" />
+      <div className="skeleton ord-skel-tall ord-d-side" />
     </div>
   </div>
 );
@@ -183,7 +183,7 @@ const OrderDetailsPage = () => {
     const kind = classifyError(error);
     return (
       <main className="page">
-        <div className="container container-narrow">
+        <div className="container">
           <Breadcrumbs items={crumbs} />
           {kind === "failed" ? (
             <div className="alert alert-error" role="alert">
@@ -233,7 +233,7 @@ const OrderDetailsPage = () => {
             </Link>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-dark"
               onClick={() => download(order)}
               disabled={busyId === order._id}
             >
@@ -254,47 +254,47 @@ const OrderDetailsPage = () => {
 
         <section className="card card-pad ord-progress" aria-label="Order status">
           {cancelled ? <CancelledBanner order={order} /> : <Stepper order={order} />}
-          {!cancelled && order.estimatedDelivery && order.orderStatus !== "delivered" && (
-            <p className="text-sm muted mt-4">
-              <i className="fas fa-calendar-day" aria-hidden="true" /> Estimated delivery{" "}
-              <strong>{formatDate(order.estimatedDelivery)}</strong>
-            </p>
-          )}
-          {order.orderStatus === "delivered" && (order.deliveredAt || order.actualDelivery) && (
-            <p className="text-sm muted mt-4">
-              <i className="fas fa-circle-check" aria-hidden="true" /> Delivered on{" "}
-              <strong>{formatDate(order.deliveredAt || order.actualDelivery)}</strong>
-            </p>
-          )}
-          {order.trackingNumber && (
-            <div className="mt-4">
-              <TrackingNumber value={order.trackingNumber} />
+          {(order.trackingNumber ||
+            (!cancelled && order.estimatedDelivery && order.orderStatus !== "delivered") ||
+            (order.orderStatus === "delivered" && (order.deliveredAt || order.actualDelivery))) && (
+            <div className="ord-progress-meta">
+              {!cancelled && order.estimatedDelivery && order.orderStatus !== "delivered" && (
+                <p className="text-sm muted">
+                  <i className="fas fa-calendar-day" aria-hidden="true" /> Estimated delivery{" "}
+                  <strong>{formatDate(order.estimatedDelivery)}</strong>
+                </p>
+              )}
+              {order.orderStatus === "delivered" && (order.deliveredAt || order.actualDelivery) && (
+                <p className="text-sm muted">
+                  <i className="fas fa-circle-check" aria-hidden="true" /> Delivered on{" "}
+                  <strong>{formatDate(order.deliveredAt || order.actualDelivery)}</strong>
+                </p>
+              )}
+              {order.trackingNumber && <TrackingNumber value={order.trackingNumber} />}
             </div>
           )}
         </section>
 
-        <div className="layout-sidebar mt-5">
-          <div className="stack">
-            <section className="stack-sm" aria-labelledby="ord-items-title">
-              <h2 id="ord-items-title" className="ord-section-title">
-                Items ({order.products.length})
-              </h2>
-              <ItemsTable order={order} />
-            </section>
+        <div className="ord-detail-grid mt-5">
+          <section className="stack-sm ord-d-items" aria-labelledby="ord-items-title">
+            <h2 id="ord-items-title" className="ord-section-title">
+              Items ({order.products.length})
+            </h2>
+            <ItemsTable order={order} />
+          </section>
 
-            <section className="card card-pad" aria-labelledby="ord-history-title">
-              <h2 id="ord-history-title" className="card-title">
-                Status history
-              </h2>
-              {order.statusHistory?.length > 0 ? (
-                <History history={order.statusHistory} />
-              ) : (
-                <p className="muted">No status updates yet.</p>
-              )}
-            </section>
-          </div>
+          <section className="card card-pad ord-d-history" aria-labelledby="ord-history-title">
+            <h2 id="ord-history-title" className="card-title">
+              Status history
+            </h2>
+            {order.statusHistory?.length > 0 ? (
+              <History history={order.statusHistory} />
+            ) : (
+              <p className="muted">No status updates yet.</p>
+            )}
+          </section>
 
-          <aside className="stack" aria-label="Order information">
+          <aside className="ord-d-side" aria-label="Order information">
             <section className="card card-pad">
               <h2 className="card-title">Cost breakdown</h2>
               <div className="stack-sm">

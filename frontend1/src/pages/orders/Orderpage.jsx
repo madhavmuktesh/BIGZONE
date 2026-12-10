@@ -9,7 +9,7 @@ import { CancelOrderModal, LineImage, TrackingNumber } from "./OrderParts.jsx";
 import { formatDate, formatMoney, orderCode, productImage, useInvoiceDownload } from "./orderUtils.js";
 import "../../styles/orders.css";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 6;
 const MAX_VISIBLE_ITEMS = 3;
 const SEARCH_DELAY = 400;
 
@@ -24,8 +24,8 @@ const TABS = [
 ];
 
 const OrdersSkeleton = () => (
-  <div className="stack" aria-busy="true" aria-label="Loading your orders">
-    {[0, 1, 2].map((i) => (
+  <div className="ord-grid" aria-busy="true" aria-label="Loading your orders">
+    {[0, 1, 2, 3, 4, 5].map((i) => (
       <div key={i} className="card card-pad">
         <div className="skeleton skeleton-line short" />
         <div className="skeleton ord-skel-body" />
@@ -45,7 +45,7 @@ const OrderItems = ({ order }) => {
         const name = product?.productname || "Product no longer available";
         return (
           <li key={`${product?._id || "removed"}-${index}`} className="ord-item">
-            <LineImage src={productImage(product)} alt={product ? name : ""} />
+            <LineImage src={productImage(product)} alt={product ? name : ""} className="thumb ord-thumb" />
             <div className="grow">
               {product ? (
                 <Link to={`/products/${product._id}`} className="ord-item-name">
@@ -58,11 +58,12 @@ const OrderItems = ({ order }) => {
                 Qty {item.quantity} x {formatMoney(item.priceAtPurchase)}
               </p>
             </div>
+            <strong className="ord-item-total">{formatMoney(item.priceAtPurchase * item.quantity)}</strong>
           </li>
         );
       })}
       {hidden > 0 && (
-        <li className="muted text-sm">
+        <li className="ord-more">
           + {hidden} more {hidden === 1 ? "item" : "items"}
         </li>
       )}
@@ -78,10 +79,6 @@ const OrderCard = ({ order, invoiceBusy, onInvoice, onCancel }) => (
         <p className="muted text-sm">Placed on {formatDate(order.orderPlacedAt || order.createdAt)}</p>
       </div>
       <StatusBadge status={order.orderStatus} />
-      <div className="ord-total">
-        <span className="muted text-xs">Total</span>
-        <strong>{formatMoney(order.totalCost)}</strong>
-      </div>
     </header>
 
     <div className="ord-card-body">
@@ -89,9 +86,15 @@ const OrderCard = ({ order, invoiceBusy, onInvoice, onCancel }) => (
     </div>
 
     <footer className="ord-card-foot">
-      {order.trackingNumber ? <TrackingNumber value={order.trackingNumber} /> : <span />}
+      <div className="ord-card-sum">
+        {order.trackingNumber ? <TrackingNumber value={order.trackingNumber} /> : <span />}
+        <div className="ord-total">
+          <span className="muted text-xs">Total</span>
+          <strong>{formatMoney(order.totalCost)}</strong>
+        </div>
+      </div>
       <div className="ord-actions">
-        <Link to={`/orders/${order._id}`} className="btn btn-primary btn-sm">
+        <Link to={`/orders/${order._id}`} className="btn btn-dark btn-sm">
           View details
         </Link>
         <button
@@ -109,7 +112,7 @@ const OrderCard = ({ order, invoiceBusy, onInvoice, onCancel }) => (
         </button>
         {order.canBeCancelled && (
           <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => onCancel(order)}>
-            Cancel order
+            Cancel
           </button>
         )}
       </div>
@@ -207,7 +210,7 @@ const OrdersPage = () => {
 
   return (
     <main className="page">
-      <div className="container container-narrow">
+      <div className="container">
         <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "My orders" }]} />
         <div className="page-header">
           <div>
@@ -217,13 +220,13 @@ const OrdersPage = () => {
         </div>
 
         <div className="ord-toolbar">
-          <div className="tabs" role="group" aria-label="Filter orders by status">
+          <div className="ord-filters" role="group" aria-label="Filter orders by status">
             {TABS.map((tab) => (
               <button
                 key={tab.value || "all"}
                 type="button"
                 aria-pressed={!searchTerm && status === tab.value}
-                className={`tab ${!searchTerm && status === tab.value ? "is-active" : ""}`}
+                className={`chip ${!searchTerm && status === tab.value ? "is-active" : ""}`}
                 onClick={() => selectStatus(tab.value)}
               >
                 {tab.label}
@@ -283,7 +286,7 @@ const OrdersPage = () => {
           )}
 
           {!loading && !error && orders.length > 0 && (
-            <div className="stack">
+            <div className="ord-grid">
               {orders.map((order) => (
                 <OrderCard
                   key={order._id}

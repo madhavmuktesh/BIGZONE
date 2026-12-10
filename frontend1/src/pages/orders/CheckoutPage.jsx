@@ -189,7 +189,7 @@ const ReviewSection = ({ lines }) => (
     <ul className="co-lines">
       {lines.map((line) => (
         <li key={line.id} className="co-line">
-          <LineImage src={line.image} alt={line.name} />
+          <LineImage src={line.image} alt={line.name} className="thumb ord-thumb" />
           <div className="grow">
             <Link to={`/products/${line.id}`} className="co-line-name">
               {line.name}
@@ -331,7 +331,7 @@ const CheckoutPage = () => {
           <div className="page-header">
             <h1>Checkout</h1>
           </div>
-          <div className="layout-sidebar" aria-busy="true" aria-label="Loading checkout">
+          <div className="ord-layout" aria-busy="true" aria-label="Loading checkout">
             <div className="stack">
               <div className="skeleton co-skel-block" />
               <div className="skeleton co-skel-block" />
@@ -346,7 +346,7 @@ const CheckoutPage = () => {
   if (error && lines.length === 0) {
     return (
       <main className="page">
-        <div className="container container-narrow">
+        <div className="container">
           <Breadcrumbs items={crumbs} />
           <div className="alert alert-error" role="alert">
             <span className="grow">{error}</span>
@@ -362,7 +362,7 @@ const CheckoutPage = () => {
   if (lines.length === 0) {
     return (
       <main className="page">
-        <div className="container container-narrow">
+        <div className="container">
           <Breadcrumbs items={crumbs} />
           <EmptyState
             icon="fa-cart-shopping"
@@ -419,7 +419,7 @@ const CheckoutPage = () => {
           </div>
         )}
 
-        <div className="layout-sidebar">
+        <div className="ord-layout">
           <div className="stack">
             <AddressSection
               state={addressState}
@@ -431,7 +431,7 @@ const CheckoutPage = () => {
             <ReviewSection lines={lines} />
           </div>
 
-          <aside className="stack sticky" aria-label="Order summary">
+          <aside className="stack ord-sticky" aria-label="Order summary">
             <div className="card card-pad">
               <h2 className="card-title">Order summary</h2>
               <CostSummary subtotal={subtotal} itemCount={unitCount}>
