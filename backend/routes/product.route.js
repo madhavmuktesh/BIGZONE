@@ -11,7 +11,6 @@ import {
   markReviewHelpful,
   updateProduct,
   deleteProduct,
-  handleProductErrors,
   getEcoZoneProducts,
   getSingleecoProduct,
   searchProducts,
@@ -19,36 +18,27 @@ import {
 } from "../controllers/product.controller.js";
 
 import { isAuthenticated } from "../middlewares/isAuthenticated.js";
-import {
-  productImageUpload,
-  cleanupFiles,
-  handleMulterError,
-} from "../middlewares/multer.js";
+import upload, { cleanupFiles, handleMulterError } from "../middlewares/multer.js";
 import {
   validateReviewInput,
   validateProductInput,
+  validateIdParam,
 } from "../middlewares/validation.js";
 
 const router = express.Router();
 
-/* ======================
-   PUBLIC ROUTES
-====================== */
 router.get("/search", searchProducts);
 router.get("/ecozone", getEcoZoneProducts);
-router.get("/ecozone/:id", getSingleecoProduct);
+router.get("/ecozone/:id", validateIdParam(), getSingleecoProduct);
 router.get("/", getAllProducts);
 
-/* ======================
-   AUTHENTICATED ROUTES
-====================== */
 router.get("/my-products", isAuthenticated, getMyProducts);
-router.get("/user/:userId", isAuthenticated, getUserProducts);
+router.get("/user/:userId", isAuthenticated, validateIdParam("userId"), getUserProducts);
 
 router.post(
   "/create",
   isAuthenticated,
-  productImageUpload.array("images", 10),
+  upload.array("images", 10),
   handleMulterError,
   cleanupFiles,
   validateProductInput,
@@ -58,46 +48,44 @@ router.post(
 router.post(
   "/bulk-create",
   isAuthenticated,
-  productImageUpload.any(),
+  upload.any(),
   handleMulterError,
   cleanupFiles,
   createMultipleProducts
 );
 
-router.post("/:id/reviews", isAuthenticated, validateReviewInput, addProductReview);
+router.post("/:id/reviews", isAuthenticated, validateIdParam(), validateReviewInput, addProductReview);
 router.put(
   "/:id/reviews/:reviewId",
   isAuthenticated,
+  validateIdParam("id", "reviewId"),
   validateReviewInput,
   updateProductReview
 );
-router.delete("/:id/reviews/:reviewId", isAuthenticated, deleteProductReview);
+router.delete(
+  "/:id/reviews/:reviewId",
+  isAuthenticated,
+  validateIdParam("id", "reviewId"),
+  deleteProductReview
+);
 router.post(
   "/:id/reviews/:reviewId/helpful",
   isAuthenticated,
+  validateIdParam("id", "reviewId"),
   markReviewHelpful
 );
 
-router.put(
-  "/:id",
-  isAuthenticated,
-  productImageUpload.array("images", 10),
-  handleMulterError,
-  cleanupFiles,
-  updateProduct
-);
-
-router.delete("/:id", isAuthenticated, deleteProduct);
-
-/* ======================
-   PUBLIC SINGLE PRODUCT ROUTE
-   KEEP THIS LAST
-====================== */
-router.get("/:id", getSingleProduct);
-
-/* ======================
-   ERROR HANDLER
-====================== */
-router.use(handleProductErrors);
+router
+  .route("/:id")
+  .get(validateIdParam(), getSingleProduct)
+  .put(
+    isAuthenticated,
+    validateIdParam(),
+    upload.array("images", 10),
+    handleMulterError,
+    cleanupFiles,
+    updateProduct
+  )
+  .delete(isAuthenticated, validateIdParam(), deleteProduct);
 
 export default router;
