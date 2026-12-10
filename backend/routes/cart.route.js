@@ -5,33 +5,22 @@ import {
   removeFromCart,
   clearCart,
   updateItemQuantity,
-  handleCartErrors,
 } from "../controllers/cart.controller.js";
 import { isAuthenticated } from "../middlewares/isAuthenticated.js";
 import {
   validateCartInput,
   validateUpdateQuantity,
+  validateIdParam,
 } from "../middlewares/validation.js";
 
 const router = express.Router();
 
-/* ======================
-   AUTHENTICATED ROUTES
-====================== */
 router.use(isAuthenticated);
 
-/* ======================
-   CART OPERATIONS
-====================== */
 router.get("/", getCart);
-router.post("/items", validateCartInput, addToCart);
-router.put("/items/:productId", validateUpdateQuantity, updateItemQuantity);
-router.delete("/items/:productId", removeFromCart);
 router.delete("/", clearCart);
-
-/* ======================
-   ERROR HANDLER
-====================== */
-router.use(handleCartErrors);
+router.post("/items", validateCartInput, addToCart);
+router.put("/items/:productId", validateIdParam("productId"), validateUpdateQuantity, updateItemQuantity);
+router.delete("/items/:productId", validateIdParam("productId"), removeFromCart);
 
 export default router;

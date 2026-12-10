@@ -1,56 +1,64 @@
-// controllers/address.controller.js
 import Address from "../models/Address.js";
 
-// helper to get user id from middleware
-const getUserIdFromReq = (req) => {
-  return req.id || req.user?._id || req.user?.id;
+const ADDRESS_FIELDS = [
+  "country",
+  "fullName",
+  "mobile",
+  "location",
+  "house",
+  "area",
+  "pincode",
+  "city",
+  "state",
+];
+
+const MAX_ADDRESSES = 10;
+
+const pickAddressFields = (body) => {
+  const data = {};
+  for (const field of ADDRESS_FIELDS) {
+    if (body[field] !== undefined) data[field] = body[field];
+  }
+  data.makeDefault = Boolean(body.makeDefault);
+  return data;
 };
 
-// POST /api/v1/addresses
+const clearOtherDefaults = (userId, exceptId) =>
+  Address.updateMany({ user: userId, _id: { $ne: exceptId } }, { makeDefault: false });
+
+const validationResponse = (res, error) =>
+  res.status(400).json({
+    success: false,
+    message: "Validation error",
+    errors: Object.values(error.errors).map((e) => e.message),
+  });
+
 export const addAddress = async (req, res) => {
   try {
-    const userId = getUserIdFromReq(req);
-    if (!userId) {
-      return res.status(401).json({ success: false, message: "Not authenticated" });
+    const count = await Address.countDocuments({ user: req.id });
+    if (count >= MAX_ADDRESSES) {
+      return res
+        .status(400)
+        .json({ success: false, message: `You can save up to ${MAX_ADDRESSES} addresses.` });
     }
 
-    const payload = {
-      user: userId,
-      country: req.body.country,
-      fullName: req.body.fullName,
-      mobile: req.body.mobile,
-      location: req.body.location || "",
-      house: req.body.house,
-      area: req.body.area,
-      pincode: req.body.pincode,
-      city: req.body.city,
-      state: req.body.state,
-      makeDefault: !!req.body.makeDefault,
-    };
+    const data = pickAddressFields(req.body);
+    if (count === 0) data.makeDefault = true;
 
-    const address = await Address.create(payload);
+    const address = await Address.create({ ...data, user: req.id });
+    if (address.makeDefault) await clearOtherDefaults(req.id, address._id);
+
     res.status(201).json({ success: true, address });
   } catch (error) {
+    if (error.name === "ValidationError") return validationResponse(res, error);
     console.error("addAddress error:", error);
-    if (error.name === "ValidationError") {
-      return res.status(400).json({
-        success: false,
-        message: "Validation error",
-        errors: Object.values(error.errors).map(e => e.message),
-      });
-    }
     res.status(500).json({ success: false, message: "Failed to save address" });
   }
 };
 
-// GET /api/v1/addresses  (list) - you already have this; keep as is
 export const getAddresses = async (req, res) => {
   try {
-    const userId = getUserIdFromReq(req);
-    if (!userId) {
-      return res.status(401).json({ success: false, message: "Not authenticated" });
-    }
-    const addresses = await Address.find({ user: userId }).sort({ createdAt: -1 });
+    const addresses = await Address.find({ user: req.id }).sort({ makeDefault: -1, createdAt: -1 });
     res.json({ success: true, addresses });
   } catch (error) {
     console.error("getAddresses error:", error);
@@ -58,15 +66,9 @@ export const getAddresses = async (req, res) => {
   }
 };
 
-// GET /api/v1/addresses/:id  (single)
 export const getAddressById = async (req, res) => {
   try {
-    const userId = getUserIdFromReq(req);
-    if (!userId) {
-      return res.status(401).json({ success: false, message: "Not authenticated" });
-    }
-
-    const address = await Address.findOne({ _id: req.params.id, user: userId });
+    const address = await Address.findOne({ _id: req.params.id, user: req.id });
     if (!address) return res.status(404).json({ success: false, message: "Address not found" });
 
     res.json({ success: true, address });
@@ -76,59 +78,34 @@ export const getAddressById = async (req, res) => {
   }
 };
 
-// PATCH /api/v1/addresses/:id (update)
 export const updateAddress = async (req, res) => {
   try {
-    const userId = getUserIdFromReq(req);
-    if (!userId) {
-      return res.status(401).json({ success: false, message: "Not authenticated" });
-    }
-
-    const update = {
-      country: req.body.country,
-      fullName: req.body.fullName,
-      mobile: req.body.mobile,
-      location: req.body.location || "",
-      house: req.body.house,
-      area: req.body.area,
-      pincode: req.body.pincode,
-      city: req.body.city,
-      state: req.body.state,
-      makeDefault: !!req.body.makeDefault,
-    };
-
     const address = await Address.findOneAndUpdate(
-      { _id: req.params.id, user: userId },
-      update,
+      { _id: req.params.id, user: req.id },
+      pickAddressFields(req.body),
       { new: true, runValidators: true }
     );
 
-    if (!address) return res.status(404).json({ success: false, message: "Address not found or not authorized" });
+    if (!address) return res.status(404).json({ success: false, message: "Address not found" });
+    if (address.makeDefault) await clearOtherDefaults(req.id, address._id);
 
     res.json({ success: true, address });
   } catch (error) {
+    if (error.name === "ValidationError") return validationResponse(res, error);
     console.error("updateAddress error:", error);
-    if (error.name === "ValidationError") {
-      return res.status(400).json({
-        success: false,
-        message: "Validation error",
-        errors: Object.values(error.errors).map(e => e.message),
-      });
-    }
     res.status(500).json({ success: false, message: "Failed to update address" });
   }
 };
 
-// DELETE - you already have; keep it (ownership enforced)
 export const deleteAddress = async (req, res) => {
   try {
-    const userId = getUserIdFromReq(req);
-    if (!userId) {
-      return res.status(401).json({ success: false, message: "Not authenticated" });
-    }
-
-    const address = await Address.findOneAndDelete({ _id: req.params.id, user: userId });
+    const address = await Address.findOneAndDelete({ _id: req.params.id, user: req.id });
     if (!address) return res.status(404).json({ success: false, message: "Address not found" });
+
+    if (address.makeDefault) {
+      const next = await Address.findOne({ user: req.id }).sort({ createdAt: -1 });
+      if (next) await Address.updateOne({ _id: next._id }, { makeDefault: true });
+    }
 
     res.json({ success: true, message: "Address deleted" });
   } catch (error) {

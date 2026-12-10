@@ -1,29 +1,23 @@
-// routes/address.route.js
 import express from "express";
-import isAuthenticated from "../middlewares/isAuthenticated.js"; // matches your file
+import { isAuthenticated } from "../middlewares/isAuthenticated.js";
+import { validateIdParam } from "../middlewares/validation.js";
 import {
   addAddress,
   getAddresses,
   getAddressById,
   updateAddress,
-  deleteAddress
+  deleteAddress,
 } from "../controllers/address.controller.js";
 
 const router = express.Router();
 
-// list
-router.get("/", isAuthenticated, getAddresses);
+router.use(isAuthenticated);
 
-// create
-router.post("/", isAuthenticated, addAddress);
-
-// single (fetch for edit)
-router.get("/:id", isAuthenticated, getAddressById);
-
-// update
-router.patch("/:id", isAuthenticated, updateAddress);
-
-// delete
-router.delete("/:id", isAuthenticated, deleteAddress);
+router.route("/").get(getAddresses).post(addAddress);
+router
+  .route("/:id")
+  .get(validateIdParam(), getAddressById)
+  .patch(validateIdParam(), updateAddress)
+  .delete(validateIdParam(), deleteAddress);
 
 export default router;
