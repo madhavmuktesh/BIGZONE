@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import { formatINR, getDiscountPercent as computeDiscount } from "../utils/format.js";
 import "../styles/searchresults.css";
+import { API_BASE_URL } from "../config.js";
 
 
 const SearchResults = () => {
@@ -37,7 +38,7 @@ const SearchResults = () => {
         params.set("page", String(currentPage));
         params.set("limit", "12");
 
-        const res = await axios.get(`/api/v1/products/search?${params.toString()}`);
+        const res = await axios.get(`${API_BASE_URL}/products/search?${params.toString()}`);
         const list = res.data.products || [];
 
         setProducts(list);

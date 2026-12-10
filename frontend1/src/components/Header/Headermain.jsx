@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import './Header.css';
+import { API_BASE_URL } from "../../config.js";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -69,7 +70,7 @@ const Header = () => {
   const fetchSuggestions = async (query) => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/v1/products/search?query=${encodeURIComponent(query)}`);
+      const response = await fetch(`${API_BASE_URL}/products/search?query=${encodeURIComponent(query)}`);
       const data = await response.json();
 
       if (data.success) {

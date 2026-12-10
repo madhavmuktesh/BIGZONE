@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "../../styles/OrderDetailsPage.css";
-
-const API_BASE =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
+import { API_BASE_URL as API_BASE } from "../../config.js";
 
 const API_ENDPOINTS = {
   ORDER: (id) => `${API_BASE}/orders/${id}`,

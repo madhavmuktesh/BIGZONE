@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import "../styles/form.css";
 import Header from '../components/Header/Headermain';
 import { useParams, useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from "../config.js";
 
 
 const ProductUploadForm = () => {
@@ -51,7 +52,7 @@ const ProductUploadForm = () => {
             try {
             setIsLoading(true);
 
-            const res = await fetch(`/api/v1/products/${productId}`, {
+            const res = await fetch(`${API_BASE_URL}/products/${productId}`, {
                 credentials: 'include',
             });
 
@@ -463,7 +464,7 @@ const ProductUploadForm = () => {
                 }
             });
 
-            const response = await fetch(`/api/v1/products/${productId}`, {
+            const response = await fetch(`${API_BASE_URL}/products/${productId}`, {
                 method: 'PUT',
                 body: formData,
                 credentials: 'include',
@@ -482,11 +483,10 @@ const ProductUploadForm = () => {
             } else {
             const preparedProducts = prepareProductsForSubmission();
             const formData = new FormData();
-            const API_BASE = '/api/v1';
             let endpoint;
 
             if (products.length === 1) {
-                endpoint = `${API_BASE}/products/create`;
+                endpoint = `${API_BASE_URL}/products/create`;
                 const product = preparedProducts[0];
 
                 Object.keys(product).forEach(key => {
@@ -501,7 +501,7 @@ const ProductUploadForm = () => {
                 }
                 });
             } else {
-                endpoint = `${API_BASE}/products/bulk-create`;
+                endpoint = `${API_BASE_URL}/products/bulk-create`;
                 formData.append('products', JSON.stringify(preparedProducts));
 
                 products.forEach((product, productIndex) => {

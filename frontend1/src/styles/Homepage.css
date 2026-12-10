@@ -472,9 +472,9 @@ body {
   color: var(--teal-midnight);
 }
 
-.stat-label {
+.stat-card .stat-label {
   font-size: 0.75rem;
-  color: var(--sage-green);
+  color: var(--forest-deep);
   font-weight: 500;
 }
 
@@ -1038,7 +1038,7 @@ body {
   margin-bottom: 0.5rem;
 }
 
-.stat-label {
+.stat-item .stat-label {
   font-size: 0.875rem;
   color: var(--dipped-cream);
   opacity: 0.9;

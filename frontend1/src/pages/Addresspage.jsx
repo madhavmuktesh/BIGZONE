@@ -2,9 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import '../styles/AddressPage.css';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+import { API_BASE_URL } from "../config.js";
 
 const Icon = ({ name, className }) => {
   const icons = {

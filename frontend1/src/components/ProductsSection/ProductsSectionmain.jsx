@@ -9,7 +9,9 @@ const ProductsSection = ({
   onToggleWishlist,
   wishlist,
   viewAllHref = "/search",
+  limit,
 }) => {
+  const visible = limit ? products.slice(0, limit) : products;
   return (
     <section className="products-section-block">
       <div className="products-section-header">
@@ -21,7 +23,7 @@ const ProductsSection = ({
       </div>
 
       <div className="products-section-grid">
-        {products.map((product) => (
+        {visible.map((product) => (
           <ProductCard
             key={product._id}
             product={product}

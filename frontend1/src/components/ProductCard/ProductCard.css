@@ -1,5 +1,8 @@
 .product-card-main {
-  flex: 0 0 260px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 18px;
@@ -27,6 +30,32 @@
   height: 100%;
   object-fit: cover;
   object-position: center;
+  transition: transform 0.35s ease;
+}
+
+.product-card-main:hover .product-card-main-image {
+  transform: scale(1.04);
+}
+
+.product-card-main-eco {
+  position: absolute;
+  left: 0.8rem;
+  bottom: 0.8rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #166534;
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.product-card-main-eco.is-low {
+  color: #92400e;
 }
 
 .product-card-main-badge,
@@ -78,6 +107,7 @@
 }
 
 .product-card-main-info {
+  flex: 1;
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -90,6 +120,10 @@
   line-height: 1.35;
   color: #0f172a;
   margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   min-height: 2.7em;
 }
 
@@ -107,7 +141,7 @@
 
 .product-card-main-rating-count {
   font-size: 0.8rem;
-  color: #0b0b0b;
+  color: #64748b;
 }
 
 .product-card-main-pricing {
@@ -130,7 +164,7 @@
 
 .product-card-main-add-to-cart-button {
   width: 100%;
-  margin-top: 0.45rem;
+  margin-top: auto;
   padding: 0.82rem 1rem;
   border: 0;
   border-radius: 12px;
@@ -147,4 +181,8 @@
 .product-card-main-add-to-cart-button:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+.product-card-main-add-to-cart-button:disabled:hover {
+  background: #0f766e;
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { API_BASE_URL } from "../../config.js";
 
 const ResetPassword = () => {
     const { token } = useParams(); 
@@ -22,7 +23,7 @@ const ResetPassword = () => {
 
         setLoading(true);
         try {
-            const response = await fetch(`/api/v1/users/reset-password/${token}`, {
+            const response = await fetch(`${API_BASE_URL}/users/reset-password/${token}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

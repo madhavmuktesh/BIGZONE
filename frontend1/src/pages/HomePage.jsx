@@ -11,6 +11,7 @@ import ProductsSection from "../components/ProductsSection/ProductsSectionmain.j
 import TrustSignals from "../components/TrustSignals/TrustSignals.jsx";
 import LoadingScreen from "../components/LoadingScreen.jsx";
 
+const FEATURED_COUNT = 12;
 const RECOMMENDED_COUNT = 8;
 
 function Homepage() {
@@ -104,6 +105,7 @@ function Homepage() {
             <ProductsSection
               title="Our Products"
               products={products}
+              limit={FEATURED_COUNT}
               onToggleWishlist={handleToggleWishlist}
               wishlist={wishlist}
             />

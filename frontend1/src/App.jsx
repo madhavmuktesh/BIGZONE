@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
@@ -12,27 +11,28 @@ import LoadingScreen from "./components/LoadingScreen.jsx";
 import Header from "./components/Header/Headermain.jsx";
 import Footer from "./components/Footer/Footer.jsx";
 
+import ProductDetailPage from "./pages/ecozone/ProductDetailPage.jsx";
+import EcohomePage from "./pages/ecozone/EcohomePage.jsx";
+import ProductUploadForm from "./pages/form.jsx";
+import SignIn from "./pages/user/signin.jsx";
+import RegisterPage from "./pages/user/registerpage.jsx";
+import ForgotPassword from "./pages/user/ForgotPassword.jsx";
+import ResetPassword from "./pages/user/ResetPassword.jsx";
+import ProfilePage from "./pages/user/profilepage.jsx";
+import EditProfile from "./pages/user/profileedit.jsx";
+import Cart from "./pages/orders/cart.jsx";
+import CheckoutPage from "./pages/orders/CheckoutPage.jsx";
+import OrdersPage from "./pages/orders/Orderpage.jsx";
+import OrderDetailsPage from "./pages/orders/OrderDetailsPage.jsx";
+import Productmain from "./pages/productdetailmain.jsx";
+import SearchResults from "./pages/SearchResults.jsx";
+import AddAddressPage from "./pages/AddAddress.jsx";
+import AddressPage from "./pages/Addresspage.jsx";
+import SellerDashboard from "./pages/SellerDashboard.jsx";
+import NotFound from "./pages/NotFound.jsx";
+
 import "./index.css";
 
-const ProductDetailPage = lazy(() => import("./pages/ecozone/ProductDetailPage.jsx"));
-const EcohomePage = lazy(() => import("./pages/ecozone/EcohomePage.jsx"));
-const ProductUploadForm = lazy(() => import("./pages/form.jsx"));
-const SignIn = lazy(() => import("./pages/user/signin.jsx"));
-const RegisterPage = lazy(() => import("./pages/user/registerpage.jsx"));
-const ForgotPassword = lazy(() => import("./pages/user/ForgotPassword.jsx"));
-const ResetPassword = lazy(() => import("./pages/user/ResetPassword.jsx"));
-const ProfilePage = lazy(() => import("./pages/user/profilepage.jsx"));
-const EditProfile = lazy(() => import("./pages/user/profileedit.jsx"));
-const Cart = lazy(() => import("./pages/orders/cart.jsx"));
-const CheckoutPage = lazy(() => import("./pages/orders/CheckoutPage.jsx"));
-const OrdersPage = lazy(() => import("./pages/orders/Orderpage.jsx"));
-const OrderDetailsPage = lazy(() => import("./pages/orders/OrderDetailsPage.jsx"));
-const Productmain = lazy(() => import("./pages/productdetailmain.jsx"));
-const SearchResults = lazy(() => import("./pages/SearchResults.jsx"));
-const AddAddressPage = lazy(() => import("./pages/AddAddress.jsx"));
-const AddressPage = lazy(() => import("./pages/Addresspage.jsx"));
-const SellerDashboard = lazy(() => import("./pages/SellerDashboard.jsx"));
-const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,7 +58,6 @@ function Layout() {
       <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
       {!hideLayout && <Header />}
 
-      <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={<Homepage />} />
           <Route path="/ecozone" element={<EcohomePage />} />
@@ -88,7 +87,6 @@ function Layout() {
 
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </Suspense>
 
       {!hideLayout && <Footer />}
     </div>

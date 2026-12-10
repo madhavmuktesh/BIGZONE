@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { loginAPI } from '../../services/api.js';
 import '../../styles/signin.css';
 
+const DEMO_ACCOUNT = { email: 'buyer@demo.bigzone.dev', password: 'Demo@1234' };
+
 const AlertMessage = ({ message, type = 'error' }) => {
   if (!message) return null;
 
@@ -86,8 +88,8 @@ const SignIn = () => {
 
   const fillDemoCredentials = () => {
     setFormData({
-      email: 'demo@bigzone.com',
-      password: 'demo123',
+      email: DEMO_ACCOUNT.email,
+      password: DEMO_ACCOUNT.password,
       rememberMe: false,
     });
     setError('');
@@ -240,8 +242,8 @@ const SignIn = () => {
               <div className="quick-access-content">
                 <p>Quick Demo Access</p>
                 <div className="quick-access-creds">
-                  <span>Email: demobigzone@gmail.com</span>
-                  <span>Password: Demobigzone@123</span>
+                  <span>Email: {DEMO_ACCOUNT.email}</span>
+                  <span>Password: {DEMO_ACCOUNT.password}</span>
                 </div>
               </div>
             </button>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { API_BASE_URL } from "../../config.js";
 
 const ForgotPassword = () => {
     const navigate = useNavigate();
@@ -17,7 +18,7 @@ const ForgotPassword = () => {
 
         setLoading(true);
         try {
-            const response = await fetch('/api/v1/users/forgot-password', {
+            const response = await fetch(`${API_BASE_URL}/users/forgot-password`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'

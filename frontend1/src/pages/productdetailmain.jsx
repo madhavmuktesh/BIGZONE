@@ -7,6 +7,7 @@ import ImageGallery from '../components/ImageGallery.jsx';
 import EcoCartSummary from '../components/EcoCartSummary.jsx';
 import EcoToast from '../components/EcoToast.jsx';
 import '../styles/productmain.css';
+import { API_BASE_URL } from "../config.js";
 
 const Breadcrumbs = ({ category, subcategory, productName }) => (
   <nav className="breadcrumbs-nav">
@@ -170,7 +171,7 @@ export default function ProductPage() {
   useEffect(() => {
     const fetchProduct = async () => {
       try {
-        const res = await fetch(`/api/v1/products/${id}`);
+        const res = await fetch(`${API_BASE_URL}/products/${id}`);
         if (!res.ok) throw new Error('Product not found');
         const data = await res.json();
         if (data.success) setProduct(data.product);
@@ -229,7 +230,7 @@ export default function ProductPage() {
     }
     try {
       setBuyNowLoading(true);
-      const res = await fetch('/api/v1/orders/buy-now', {
+      const res = await fetch(`${API_BASE_URL}/orders/buy-now`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

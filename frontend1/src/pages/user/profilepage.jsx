@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import '../../styles/profilepage.css';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { API_BASE_URL } from "../../config.js";
 
 const EcoScoreBadge = ({ score }) => {
   const getColor = (s) => {
@@ -119,7 +120,7 @@ const ProfilePage = () => {
     e.preventDefault();
     setIsUpdatingPassword(true);
     try {
-      const res = await fetch('/api/v1/users/change-password', {
+      const res = await fetch(`${API_BASE_URL}/users/change-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(passwords),
@@ -140,7 +141,7 @@ const ProfilePage = () => {
     if (!window.confirm('PERMANENT ACTION: Are you sure you want to delete your account?')) return;
     setIsDeletingAccount(true);
     try {
-      const res = await fetch('/api/v1/users/account', {
+      const res = await fetch(`${API_BASE_URL}/users/account`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: deletePassword }),

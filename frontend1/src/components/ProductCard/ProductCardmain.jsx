@@ -67,7 +67,6 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
     <div
       className="product-card-main"
       onClick={handleProductClick}
-      style={{ cursor: "pointer" }}
     >
       <div className="product-card-main-image-container">
         <img
@@ -80,6 +79,15 @@ const ProductCard = ({ product, onToggleWishlist, isWishlisted }) => {
         {discount > 0 && (
           <div className="product-card-main-badge product-card-main-badge-sale">
             {discount}% off
+          </div>
+        )}
+
+        {product.ecoScore > 0 && (
+          <div
+            className={`product-card-main-eco ${product.ecoScore > 60 ? "" : "is-low"}`}
+            title="Eco score"
+          >
+            <i className="fas fa-leaf" aria-hidden="true"></i> Eco {product.ecoScore}
           </div>
         )}
 

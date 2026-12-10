@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import "../../styles/RegisterPage.css";
+import { API_BASE_URL } from "../../config.js";
 
 const schema = z.object({
   fullname: z.string().trim().min(1, "Full name is required."),
@@ -48,7 +49,7 @@ export default function RegisterPage() {
     setServerMessageType("info");
 
     try {
-      const res = await fetch("/api/v1/users/register", {
+      const res = await fetch(`${API_BASE_URL}/users/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import '../styles/AddAddressPage.css';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL as API_BASE } from "../config.js";
 
 const FormField = ({ id, label, value, onChange, onFocus, onBlur, isFocused, children, ...props }) => {
   const wrapperClasses = [
@@ -32,8 +33,6 @@ const AddAddressPage = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditMode = Boolean(id);
-
-  const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
 
   const [formData, setFormData] = useState({
     country: 'IN',

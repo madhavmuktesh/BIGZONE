@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { UserIcon, StarIcon, CheckCircleIcon, GlobeIcon, RefreshIcon } from "./Icons";
+import { UserIcon, StarIcon, CheckCircleIcon, GlobeIcon, HeartIcon, RefreshIcon } from "./Icons";
 
 const KG_PER_LEVEL = 10;
 
@@ -75,7 +75,8 @@ const Dashboard = () => {
       </div>
 
       <div className="quick-stats">
-        <StatCard icon={<StarIcon />} value={avgScore || "–"} label="Avg Eco Score" />
+        <StatCard icon={<StarIcon />} value={stats.totalEcoScore || 0} label="Eco Points" />
+        <StatCard icon={<HeartIcon />} value={avgScore || "–"} label="Avg Eco Score" />
         <StatCard icon={<CheckCircleIcon />} value={ecoOrders} label="Eco Orders" />
         <StatCard icon={<GlobeIcon />} value={`${co2Saved.toFixed(1)} kg`} label="CO₂ Saved" />
       </div>
