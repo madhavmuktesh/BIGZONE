@@ -77,6 +77,10 @@ app.use("/api/", apiLimiter);
 app.use(compression());
 
 app.use(express.json({ limit: "1mb" }));
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 app.use(cookieParser());
 
 app.use(`${API_PREFIX}/users`, userRoutes);
