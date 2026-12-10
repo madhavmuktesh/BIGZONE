@@ -3,10 +3,13 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useCart } from "../../context/CartContext.jsx";
+import { useWishlist } from "../../context/WishlistContext.jsx";
 import { API_BASE_URL } from "../../config.js";
 import { apiRequest } from "../../services/api.js";
 import { CATEGORIES, categoryLink } from "../../constants.js";
 import { formatINR } from "../../utils/format.js";
+import Logo from "../ui/Logo.jsx";
+import Drawer from "../ui/Drawer.jsx";
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -116,9 +119,6 @@ const SearchBox = () => {
           autoComplete="off"
         />
         {busy && <span className="spinner hsearch-spin" aria-hidden="true" />}
-        <button type="submit" className="btn btn-primary btn-sm">
-          Search
-        </button>
       </form>
 
       {open && (
@@ -189,6 +189,7 @@ const AccountMenu = () => {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="Account menu"
       >
         <span className="avatar">
           {user?.profilePhoto?.url ? <img src={user.profilePhoto.url} alt="" /> : initial}
@@ -209,6 +210,9 @@ const AccountMenu = () => {
           <Link to="/orders" role="menuitem">
             <i className="fas fa-box" aria-hidden="true" /> Orders
           </Link>
+          <Link to="/wishlist" role="menuitem">
+            <i className="far fa-heart" aria-hidden="true" /> Wishlist
+          </Link>
           <Link to="/address" role="menuitem">
             <i className="fas fa-location-dot" aria-hidden="true" /> Addresses
           </Link>
@@ -228,10 +232,23 @@ const AccountMenu = () => {
 };
 
 const Header = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { cartCount } = useCart();
+  const { count: wishlistCount } = useWishlist();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [city, setCity] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -253,38 +270,53 @@ const Header = () => {
     };
   }, [isAuthenticated, pathname]);
 
+  const signOut = async () => {
+    setMenuOpen(false);
+    await logout();
+    toast.success("You have been signed out");
+    navigate("/");
+  };
+
   return (
-    <header className="header">
+    <header className={`header ${scrolled ? "is-scrolled" : ""}`}>
       <div className="container header-main">
-        <Link to="/" className="logo" aria-label="BIGZONE home">
-          <span className="logo-mark">
-            <i className="fas fa-leaf" aria-hidden="true" />
-          </span>
-          BIGZONE
-        </Link>
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon header-burger"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+        >
+          <i className="fas fa-bars" aria-hidden="true" />
+        </button>
+
+        <Logo />
 
         <SearchBox />
 
         <nav className="header-actions" aria-label="Account">
-          <NavLink to="/ecozone" className="haction">
+          <NavLink to="/ecozone" className="haction hide-md">
             <i className="fas fa-seedling" aria-hidden="true" />
             <span>ECOZONE</span>
           </NavLink>
 
+          <NavLink to="/wishlist" className="haction" aria-label={`Wishlist, ${wishlistCount} items`}>
+            <i className="far fa-heart" aria-hidden="true" />
+            {wishlistCount > 0 && <span className="haction-count">{wishlistCount}</span>}
+          </NavLink>
+
           <NavLink to="/cart" className="haction" aria-label={`Cart, ${cartCount} items`}>
-            <i className="fas fa-shopping-cart" aria-hidden="true" />
-            <span>Cart</span>
+            <i className="fas fa-bag-shopping" aria-hidden="true" />
             {cartCount > 0 && <span className="haction-count">{cartCount}</span>}
           </NavLink>
 
           {isAuthenticated ? (
             <AccountMenu />
           ) : (
-            <div className="row">
+            <div className="row header-auth">
               <Link to="/login" className="btn btn-secondary btn-sm">
                 Sign in
               </Link>
-              <Link to="/register" className="btn btn-primary btn-sm hide-sm">
+              <Link to="/register" className="btn btn-dark btn-sm hide-sm">
                 Sign up
               </Link>
             </div>
@@ -295,7 +327,12 @@ const Header = () => {
       <div className="header-sub">
         <div className="container header-sub-inner">
           <nav className="catnav" aria-label="Categories">
-            <Link to="/search">All products</Link>
+            <NavLink to="/search" end>
+              All products
+            </NavLink>
+            <NavLink to="/ecozone" className="catnav-eco">
+              <i className="fas fa-leaf" aria-hidden="true" /> ECOZONE
+            </NavLink>
             {CATEGORIES.filter((c) => c.name !== "Others").map((category) => (
               <Link key={category.name} to={categoryLink(category.name)}>
                 {category.name}
@@ -310,6 +347,47 @@ const Header = () => {
           )}
         </div>
       </div>
+
+      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu">
+        <nav className="drawer-nav" aria-label="Mobile">
+          <Link to="/search">All products</Link>
+          <Link to="/ecozone">ECOZONE</Link>
+          <Link to="/wishlist">
+            Wishlist {wishlistCount > 0 && <span className="badge">{wishlistCount}</span>}
+          </Link>
+          <div className="drawer-label">Categories</div>
+          {CATEGORIES.map((category) => (
+            <Link key={category.name} to={categoryLink(category.name)}>
+              <i className={`fas ${category.icon}`} aria-hidden="true" /> {category.name}
+            </Link>
+          ))}
+          <div className="drawer-label">Account</div>
+          {isAuthenticated ? (
+            <>
+              <Link to="/profile">
+                <i className="fas fa-user" aria-hidden="true" /> {user?.fullname}
+              </Link>
+              <Link to="/orders">
+                <i className="fas fa-box" aria-hidden="true" /> Orders
+              </Link>
+              <Link to="/address">
+                <i className="fas fa-location-dot" aria-hidden="true" /> Addresses
+              </Link>
+              <Link to="/sellerdashboard">
+                <i className="fas fa-store" aria-hidden="true" /> Seller dashboard
+              </Link>
+              <button type="button" onClick={signOut}>
+                <i className="fas fa-right-from-bracket" aria-hidden="true" /> Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login">Sign in</Link>
+              <Link to="/register">Create account</Link>
+            </>
+          )}
+        </nav>
+      </Drawer>
     </header>
   );
 };

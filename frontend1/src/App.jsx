@@ -3,6 +3,7 @@ import { Toaster } from "react-hot-toast";
 
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
+import { WishlistProvider } from "./context/WishlistContext.jsx";
 
 import Homepage from "./pages/HomePage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -28,6 +29,7 @@ import AddAddressPage from "./pages/AddAddress.jsx";
 import AddressPage from "./pages/Addresspage.jsx";
 import SellerDashboard from "./pages/SellerDashboard.jsx";
 import NotFound from "./pages/NotFound.jsx";
+import WishlistPage from "./pages/WishlistPage.jsx";
 
 import "./index.css";
 
@@ -51,7 +53,24 @@ function Layout() {
 
   return (
     <div className="App">
-      <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: "#1d1d1f",
+            color: "#f5f5f7",
+            borderRadius: "999px",
+            padding: "10px 18px",
+            fontSize: "0.9rem",
+            fontWeight: 500,
+            boxShadow: "0 12px 32px rgba(0,0,0,0.28)",
+          },
+          success: { iconTheme: { primary: "#3ddc97", secondary: "#1d1d1f" } },
+          error: { iconTheme: { primary: "#ff6b6b", secondary: "#1d1d1f" } },
+        }}
+        containerStyle={{ top: 76 }}
+      />
       {!hideLayout && <Header />}
 
         <Routes>
@@ -59,6 +78,7 @@ function Layout() {
           <Route path="/ecozone" element={<EcohomePage />} />
           <Route path="/products/:id" element={<Productmain />} />
           <Route path="/search" element={<SearchResults />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/ecozone/products/:id" element={<EcoProductRedirect />} />
 
           <Route path="/login" element={<AuthGate><SignIn /></AuthGate>} />
@@ -94,7 +114,9 @@ function App() {
     <Router>
       <AuthProvider>
         <CartProvider>
-          <Layout />
+          <WishlistProvider>
+            <Layout />
+          </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </Router>

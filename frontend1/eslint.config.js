@@ -23,7 +23,7 @@ export default defineConfig([
       },
     },
     rules: {
-      'react-refresh/only-export-components': ['warn', { allowExportNames: ['useAuth', 'useCart'] }],
+      'react-refresh/only-export-components': ['warn', { allowExportNames: ['useAuth', 'useCart', 'useWishlist'] }],
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },

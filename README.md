@@ -30,6 +30,7 @@
 - ✅ Checkout with order placement (Cash on Delivery)
 - ✅ Order tracking with status history (pending → confirmed → processing → shipped → delivered)
 - ✅ Address management (add, edit, delete multiple addresses)
+- ✅ Wishlist saved per user on the device
 
 ### 🌿 EcoZone (AI-Powered Sustainability)
 - 🤖 Dedicated eco-friendly product section
@@ -75,7 +76,8 @@
 |-----------|----------|
 | React 19 + Vite 7 | UI framework & build tool |
 | React Router DOM v7 | Client-side routing |
-| Font Awesome 6 | Icons |
+| Font Awesome 6 + Inter | Icons and typography |
+| Context API + localStorage | Auth, cart and wishlist state |
 | React Hot Toast | Notifications |
 | Context API | Auth & Cart global state |
 

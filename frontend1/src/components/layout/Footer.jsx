@@ -1,17 +1,13 @@
 import { Link } from "react-router-dom";
 import { CATEGORIES, categoryLink, FREE_SHIPPING_THRESHOLD } from "../../constants.js";
 import { formatINR } from "../../utils/format.js";
+import Logo from "../ui/Logo.jsx";
 
 const Footer = () => (
   <footer className="footer">
     <div className="container footer-grid">
       <div className="footer-brand">
-        <Link to="/" className="logo logo-light">
-          <span className="logo-mark">
-            <i className="fas fa-leaf" aria-hidden="true" />
-          </span>
-          BIGZONE
-        </Link>
+        <Logo light />
         <p>
           Everyday shopping with a greener choice built in. Every product in ECOZONE carries an eco score and a
           CO₂ estimate.
