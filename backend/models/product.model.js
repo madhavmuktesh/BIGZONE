@@ -174,14 +174,6 @@ productSchema.pre("save", async function () {
   }
 });
 
-productSchema.index({
-  productname: "text",
-  productdescription: "text",
-  category: "text",
-  subcategory: "text",
-  "specifications.brand": "text",
-  tags: "text",
-});
 productSchema.index({ createdAt: -1 });
 productSchema.index({ createdBy: 1, createdAt: -1 });
 productSchema.index({ category: 1, createdAt: -1 });

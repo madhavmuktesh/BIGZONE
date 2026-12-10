@@ -37,6 +37,7 @@ const REDUNDANT = {
     "specifications.brand_1_category_1",
     "productprice_1_category_1",
     "tags_1",
+    "productname_text_productdescription_text_tags_text",
   ],
 };
 
