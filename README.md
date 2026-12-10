@@ -33,7 +33,7 @@
 
 ### 🌿 EcoZone (AI-Powered Sustainability)
 - 🤖 Dedicated eco-friendly product section
-- 🤖 **Google Gemini AI** (`gemini-1.5-flash`) automatically analyzes each product and generates:
+- 🤖 **Google Gemini AI** (`gemini-2.5-flash` by default, configurable with `GEMINI_MODEL`) automatically analyzes each product and generates:
   - **EcoScore** (0–100): Rates sustainability of materials and manufacturing
   - **CO₂ Saved (kg)**: Estimates carbon savings vs. conventional alternatives
   - **Justification**: One-sentence qualitative explanation
@@ -48,7 +48,7 @@
 ### 🔐 Security
 - 🔒 Password hashing with `bcryptjs`
 - 🎟️ JWT token authentication (HTTP-only cookies)
-- 🔑 Password reset via email token (SHA-256 hashed, 10-min expiry)
+- 🔑 Password reset tokens (SHA-256 hashed, 10-min expiry; the link is logged in development, wire up an email provider for production)
 - 🛡️ Rate limiting with `express-rate-limit`
 - 🪖 HTTP security headers via `helmet`
 - 🌐 CORS configured for dev and production origins
@@ -88,149 +88,110 @@
 ```
 BIGZONE/
 ├── backend/
-│   ├── config/
-│   │   └── db.js                  # MongoDB connection
-│   ├── controllers/               # Route handler logic
-│   │   ├── user.controller.js
-│   │   ├── product.controller.js
-│   │   ├── orders.controller.js
-│   │   ├── cart.controller.js
-│   │   └── address.controller.js
-│   ├── middlewares/
-│   │   ├── isAuthenticated.js     # JWT auth guard
-│   │   ├── isAdmin.js             # Admin role guard
-│   │   ├── multer.js              # File upload handler
-│   │   ├── rateLimiter.js         # API rate limiting
-│   │   └── validation.js          # Request validation
-│   ├── models/
-│   │   ├── user.model.js          # User schema (auth, eco stats)
-│   │   ├── product.model.js       # Product schema (eco fields)
-│   │   ├── orders.model.js        # Order schema (status history)
-│   │   ├── cart.model.js          # Cart schema
-│   │   ├── Address.js             # Address schema
-│   │   └── dashboard.model.js     # Dashboard/analytics schema
+│   ├── config/                    # env loader, MongoDB, Cloudinary
+│   ├── controllers/               # user, product, orders, cart, address
+│   ├── middlewares/               # auth, multer, rate limiting, validation
+│   ├── models/                    # User, Product, Order, Cart, Address
 │   ├── routes/
-│   │   ├── user.route.js
-│   │   ├── product.route.js
-│   │   ├── orders.route.js
-│   │   ├── cart.route.js
-│   │   ├── address.route.js
-│   │   └── upload.route.js
-│   ├── services/
-│   │   └── geminiService.js       # 🤖 AI eco score service
-│   ├── package.json
-│   └── server.js                  # App entry point
-├── frontend1/
-│   ├── public/
-│   └── src/
-│       ├── assets/
-│       ├── components/            # Reusable UI components
-│       ├── context/
-│       │   ├── AuthContext.jsx    # Auth state
-│       │   └── CartContext.jsx    # Cart state
-│       ├── hooks/                 # Custom React hooks
-│       ├── pages/
-│       │   ├── HomePage.jsx
-│       │   ├── ecozone/           # EcoZone pages
-│       │   ├── orders/            # Order & cart pages
-│       │   ├── user/              # Auth pages
-│       │   ├── SellerDashboard.jsx
-│       │   ├── SearchResults.jsx
-│       │   └── form.jsx           # Product upload form
-│       ├── services/              # API call functions
-│       ├── styles/
-│       ├── utils/
-│       ├── App.jsx                # Routes & providers
-│       └── index.css
-└── .gitignore
+│   ├── scripts/seed.js            # randomized demo data
+│   ├── services/geminiService.js  # AI eco-score service
+│   ├── utils/helpers.js           # asyncHandler, pagination, regex escaping
+│   └── server.js                  # app entry point
+└── frontend1/
+    └── src/
+        ├── components/            # header, cards, carousel, footer, dashboard
+        ├── context/               # Auth and Cart providers
+        ├── pages/                 # home, ecozone, orders, user, seller, search
+        ├── services/api.js        # API helpers
+        ├── utils/                 # INR formatter, star rating
+        ├── config.js              # API base URL
+        └── App.jsx                # routes and providers
 ```
 
 ---
 
 ## 🔌 API Endpoints
 
-All routes are prefixed with `/api/v1`
+All routes are prefixed with `/api/v1`. Authentication uses an HTTP-only `token` cookie (a `Bearer` header also works).
 
-### Users — `/api/v1/users`
+### Users — `/users`
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
-| POST | `/register` | Register new user | Public |
-| POST | `/login` | Login user | Public |
-| POST | `/logout` | Logout user | Protected |
-| GET | `/profile` | Get current user profile | Protected |
-| PUT | `/update-profile` | Update profile info | Protected |
-| PUT | `/update-photo` | Update profile photo | Protected |
-| POST | `/forgot-password` | Send password reset email | Public |
+| POST | `/register` | Register (role `user` or `seller`) | Public |
+| POST | `/login` | Login | Public |
+| POST | `/logout` | Clear auth cookie | Public |
+| POST | `/forgot-password` | Create a password reset token | Public |
 | POST | `/reset-password/:token` | Reset password | Public |
-| PUT | `/change-password` | Change current password | Protected |
-| GET | `/all` | Get all users | Admin |
-| DELETE | `/delete-account` | Delete own account | Protected |
+| GET | `/profile` (`/me`) | Current user | Protected |
+| PUT | `/profile` | Update name, phone, bio | Protected |
+| PUT | `/profile-photo` | Upload profile photo | Protected |
+| POST | `/change-password` | Change password | Protected |
+| POST / PUT / DELETE | `/address`, `/address/:addressId` | Profile addresses | Protected |
+| DELETE | `/account` | Delete own account | Protected |
+| GET | `/` | List users | Admin |
 
-### Products — `/api/v1/products`
+### Products — `/products`
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
-| GET | `/` | Get all products (with filters) | Public |
-| GET | `/:id` | Get product by ID | Public |
-| POST | `/` | Create product (auto eco-score) | Seller/Admin |
-| PUT | `/:id` | Update product | Seller/Admin |
-| DELETE | `/:id` | Delete product | Seller/Admin |
-| POST | `/:id/review` | Add product review | Protected |
+| GET | `/` | Paginated product list | Public |
+| GET | `/search?query=&category=&page=&limit=` | Search | Public |
+| GET | `/ecozone`, `/ecozone/:id` | Products with eco score > 60 | Public |
+| GET | `/:id` | Product details | Public |
+| GET | `/my-products` | Own listings | Protected |
+| POST | `/create`, `/bulk-create` | Create products (eco score generated server-side) | Protected |
+| PUT / DELETE | `/:id` | Update or delete (owner or admin) | Protected |
+| POST / PUT / DELETE | `/:id/reviews[/:reviewId]` | Manage own review | Protected |
+| POST | `/:id/reviews/:reviewId/helpful` | Mark a review helpful | Protected |
 
-### Orders — `/api/v1/orders`
+### Orders — `/orders`
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
-| POST | `/` | Place new order | Protected |
-| GET | `/my-orders` | Get user's orders | Protected |
-| GET | `/:id` | Get order by ID | Protected |
-| PUT | `/:id/status` | Update order status | Admin |
-| GET | `/:id/invoice` | Download PDF invoice | Protected |
+| POST | `/create` | Order from cart | Protected |
+| POST | `/buy-now` | Order a single product | Protected |
+| GET | `/my-orders` | Buyer's orders | Protected |
+| GET | `/search?name=` | Search own orders by product | Protected |
+| GET | `/seller-orders` | Orders containing your products | Protected |
+| GET | `/:id` | Order details (buyer or seller) | Protected |
+| POST | `/:id/cancel` | Cancel before shipping | Protected |
+| PATCH | `/:id/status` | Advance status (seller of the order) | Protected |
+| GET | `/:id/invoice` | PDF invoice, generated on demand | Protected |
 
-### Cart — `/api/v1/cart`
-| Method | Endpoint | Description | Auth |
-|--------|----------|-------------|------|
-| GET | `/` | Get user cart | Protected |
-| POST | `/add` | Add item to cart | Protected |
-| PUT | `/update` | Update item quantity | Protected |
-| DELETE | `/remove/:productId` | Remove item | Protected |
-| DELETE | `/clear` | Clear entire cart | Protected |
+### Cart — `/cart`
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | Cart with live stock and price validation |
+| POST | `/items` | Add item `{ productId, quantity }` |
+| PUT | `/items/:productId` | Set quantity |
+| DELETE | `/items/:productId` | Remove item |
+| DELETE | `/` | Clear cart |
 
-### Addresses — `/api/v1/addresses`
-| Method | Endpoint | Description | Auth |
-|--------|----------|-------------|------|
-| GET | `/` | Get all addresses | Protected |
-| POST | `/` | Add new address | Protected |
-| PUT | `/:id` | Update address | Protected |
-| DELETE | `/:id` | Delete address | Protected |
+### Addresses — `/addresses`
+`GET /`, `POST /`, `GET|PATCH|DELETE /:id` (all protected). Setting `makeDefault` clears the flag on the other addresses.
 
 ---
 
 ## ⚙️ Environment Variables
 
-Create a `.env` file in the **backend/** directory:
+Copy `.env.example` to `backend/.env` (the backend also reads a `.env` in the repo root):
 
 ```env
-# Server
 PORT=5000
 NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
 
-# Database
 MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=a_long_random_string
+JWT_EXPIRES_IN=7d
 
-# Authentication
-JWT_SECRET=your_jwt_secret_key
-
-# Cloudinary (Image Uploads)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-# Google Gemini AI (EcoZone)
 GEMINI_API_KEY=your_gemini_api_key
-
-# Email (Password Reset - Optional)
-EMAIL_USER=your_email@example.com
-EMAIL_PASS=your_email_password
+GEMINI_MODEL=gemini-2.5-flash
 ```
+
+`MONGODB_URI` and `JWT_SECRET` are required; the server exits on start if they are missing. Orders use MongoDB transactions, so the database must be a replica set (MongoDB Atlas works out of the box).
 
 ---
 
@@ -261,9 +222,17 @@ npm install
 ```
 
 ### 4. Configure Environment Variables
-Create a `.env` file in the `backend/` directory and fill in all the required values (see above section).
+Copy `.env.example` to `backend/.env` and fill in the values (see above section).
 
-### 5. Run the Development Servers
+### 5. (Optional) Load Demo Data
+```bash
+cd backend
+npm run seed          # random users, products, reviews, orders and carts
+npm run seed:clean    # remove only the demo records
+```
+Demo records use the `@demo.bigzone.dev` email domain, so real accounts are never touched. Seeding a non-local database requires `--yes`. Set `SEED=<number>` for repeatable output. Every demo account uses the password `Demo@1234`; try `buyer@demo.bigzone.dev`, `admin@demo.bigzone.dev` or any seller printed by the script. Demo product photos come from picsum.photos, so they are random rather than matching the product.
+
+### 6. Run the Development Servers
 
 **Backend** (from `backend/` directory):
 ```bash
@@ -277,7 +246,7 @@ npm run dev
 # App runs on http://localhost:5173
 ```
 
-### 6. Access the Application
+### 7. Access the Application
 Open your browser and navigate to:
 - **Frontend**: `http://localhost:5173`
 - **Backend API**: `http://localhost:5000/api/v1/health`
@@ -331,7 +300,7 @@ Open your browser and navigate to:
 |------|-------------|
 | **user** | Browse products, add to cart, purchase, review products, manage profile & orders |
 | **seller** | All user capabilities + upload/edit/delete own products, access seller dashboard |
-| **admin** | All seller capabilities + manage all users, update order statuses, full system access |
+| **admin** | All seller capabilities + list users, edit or delete any product or review |
 
 ---
 
@@ -339,13 +308,16 @@ Open your browser and navigate to:
 
 ### Backend
 ```bash
-npm run dev      # Start with nodemon (hot-reload)
-npm start        # Start production server
+npm run dev         # Start with nodemon (hot-reload)
+npm start           # Start production server
+npm run seed        # Load demo data
+npm run seed:clean  # Remove demo data
 ```
 
 ### Frontend
 ```bash
 npm run dev      # Start Vite dev server
+npm run lint     # ESLint
 npm run build    # Build for production
 npm run preview  # Preview production build
 ```
