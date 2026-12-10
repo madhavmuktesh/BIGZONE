@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext.jsx";
 import { useCart } from "../../context/CartContext.jsx";
-import { apiRequest } from "../../services/api.js";
+import { apiRequest, getCurrentUserAPI } from "../../services/api.js";
 import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
 import EmptyState from "../../components/ui/EmptyState.jsx";
 import EcoCartSummary from "../../components/EcoCartSummary.jsx";
@@ -288,6 +289,7 @@ const CheckoutPage = () => {
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState("");
   const orderKey = useRef(crypto.randomUUID());
+  const { setUser } = useAuth();
 
   const selectedAddress = addressState.addresses.find((a) => a._id === selectedId);
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
@@ -318,6 +320,9 @@ const CheckoutPage = () => {
           });
 
       toast.success("Order placed successfully");
+      getCurrentUserAPI()
+        .then((profile) => profile.user && setUser(profile.user))
+        .catch(() => {});
       navigate(`/orders/${data.order._id}`, { replace: true, state: { justPlaced: true } });
       if (!buyNow) fetchCart();
     } catch (err) {

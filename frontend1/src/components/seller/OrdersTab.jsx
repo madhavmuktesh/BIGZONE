@@ -35,6 +35,10 @@ const OrdersTab = ({ onOrdersChanged }) => {
     apiRequest(`/orders/seller-orders?${query}`)
       .then((data) => {
         if (ignore) return;
+        if (!data.orders?.length && page > 1) {
+          setPage(page - 1);
+          return;
+        }
         setState({ orders: data.orders || [], pagination: data.pagination || null, loading: false, error: "" });
       })
       .catch((error) => {
@@ -56,13 +60,14 @@ const OrdersTab = ({ onOrdersChanged }) => {
     setBusyId(order._id);
     try {
       const data = await apiRequest(`/orders/${order._id}/status`, { method: "PATCH", body: payload });
-      setState((prev) => ({
-        ...prev,
-        orders:
-          filter !== "all" && payload.status !== filter
-            ? prev.orders.filter((row) => row._id !== order._id)
-            : prev.orders.map((row) => (row._id === order._id ? mergeOrderUpdate(row, data.order) : row)),
-      }));
+      if (filter !== "all" && payload.status !== filter) {
+        setReloadKey((key) => key + 1);
+      } else {
+        setState((prev) => ({
+          ...prev,
+          orders: prev.orders.map((row) => (row._id === order._id ? mergeOrderUpdate(row, data.order) : row)),
+        }));
+      }
       toast.success(`Order ${orderCode(order)} is now ${payload.status}`);
       setDialog(null);
       onOrdersChanged();
