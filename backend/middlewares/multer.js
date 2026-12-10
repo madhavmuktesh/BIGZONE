@@ -3,95 +3,66 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const uploadsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../uploads");
+fs.mkdirSync(uploadsDir, { recursive: true });
 
-// Ensure temp uploads folder exists
-const uploadsDir = path.join(__dirname, "../uploads");
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
+const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILES = 10;
 
-// Multer storage config - local temp files
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsDir);
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `${file.fieldname}-${uniqueSuffix}${path.extname(file.originalname).toLowerCase()}`);
   },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    const extension = path.extname(file.originalname);
-    const filename = file.fieldname + "-" + uniqueSuffix + extension;
-    cb(null, filename);
-  }
 });
 
-// Allowed file extensions and mime types
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith("image/")) {
-    const allowedExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedExtensions.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`Invalid file type. Allowed: ${allowedExtensions.join(", ")}`), false);
-    }
-  } else {
-    cb(new Error("Only image files are allowed."), false);
+const fileFilter = (_req, file, cb) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+  if (file.mimetype.startsWith("image/") && ALLOWED_EXTENSIONS.includes(ext)) {
+    return cb(null, true);
   }
+  cb(new Error(`Invalid file type. Allowed: ${ALLOWED_EXTENSIONS.join(", ")}`), false);
 };
 
-// Multer instance config
 const upload = multer({
   storage,
   fileFilter,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB
-    files: 10                   // Max 10 images per request
-  }
+  limits: { fileSize: MAX_FILE_SIZE, files: MAX_FILES },
 });
 
-// Cleanup temp upload files after response ends
+const removeFile = (file) => {
+  if (file?.path) fs.promises.unlink(file.path).catch(() => {});
+};
+
 export const cleanupFiles = (req, res, next) => {
-  const cleanup = () => {
-    if (req.files) {
-      const filesArray = Array.isArray(req.files)
-        ? req.files
-        : Object.values(req.files).flat();
-      filesArray.forEach(file => {
-        if (file.path && fs.existsSync(file.path)) {
-          fs.unlinkSync(file.path);
-        }
-      });
-    }
-  };
-  res.on("finish", cleanup);
-  res.on("close", cleanup);
-  res.on("error", cleanup);
+  res.once("close", () => {
+    if (req.file) removeFile(req.file);
+    if (!req.files) return;
+    const files = Array.isArray(req.files) ? req.files : Object.values(req.files).flat();
+    files.forEach(removeFile);
+  });
   next();
 };
 
-// Multer-specific error handler
-export const handleMulterError = (error, req, res, next) => {
+export const handleMulterError = (error, _req, res, next) => {
   if (error instanceof multer.MulterError) {
-    switch (error.code) {
-      case "LIMIT_FILE_SIZE":
-        return res.status(400).json({ success: false, message: "File too large. Max size is 10MB." });
-      case "LIMIT_FILE_COUNT":
-        return res.status(400).json({ success: false, message: "Too many files. Max 10 files allowed." });
-      case "LIMIT_UNEXPECTED_FILE":
-        return res.status(400).json({ success: false, message: "Unexpected field name for file upload." });
-      default:
-        return res.status(400).json({ success: false, message: `Upload error: ${error.message}` });
-    }
+    const messages = {
+      LIMIT_FILE_SIZE: "File too large. Max size is 10MB.",
+      LIMIT_FILE_COUNT: `Too many files. Max ${MAX_FILES} files allowed.`,
+      LIMIT_UNEXPECTED_FILE: "Unexpected field name for file upload.",
+    };
+    return res
+      .status(400)
+      .json({ success: false, message: messages[error.code] || `Upload error: ${error.message}` });
   }
-  if (error.message.includes("Invalid file type") || error.message.includes("Only image files")) {
+
+  if (error.message?.startsWith("Invalid file type")) {
     return res.status(400).json({ success: false, message: error.message });
   }
+
   next(error);
 };
-
-// Export dedicated upload middlewares for products
-export const productImageUpload = upload;          // Use .array("images", 10) in single create
-export const productImageUploadAny = upload.any(); // Use in multi create (images_0, images_1...)
 
 export default upload;

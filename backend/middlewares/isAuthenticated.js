@@ -1,95 +1,51 @@
 import jwt from "jsonwebtoken";
 import { User } from "../models/user.model.js";
 
+const unauthorized = (res, message) => res.status(401).json({ success: false, message });
+
+const extractToken = (req) => {
+  if (req.cookies?.token) return req.cookies.token;
+
+  const authHeader = req.headers.authorization;
+  return authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
+};
+
 export const isAuthenticated = async (req, res, next) => {
+  const token = extractToken(req);
+  if (!token) return unauthorized(res, "User not authenticated. No token provided.");
+
   try {
-    let token = req.cookies?.token;
-
-    if (!token) {
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        token = authHeader.substring(7);
-      }
-    }
-
-    if (!token) {
-      return res.status(401).json({
-        message: "User not authenticated. No token provided.",
-        success: false,
-      });
-    }
-
-    // FIXED: Use JWT_SECRET instead of SECRET_KEY
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // FIXED: Use decoded.id instead of decoded.userId (matches your token generation)
     const user = await User.findById(decoded.id).select("-password");
-    if (!user) {
-      return res.status(401).json({
-        message: "Invalid token. User not found.",
-        success: false,
-      });
-    }
+    if (!user) return unauthorized(res, "Invalid token. User not found.");
+    if (!user.isActive) return unauthorized(res, "Account has been deactivated.");
 
-    // FIXED: Check if user account is active
-    if (!user.isActive) {
-      return res.status(401).json({
-        message: "Account has been deactivated.",
-        success: false,
-      });
-    }
-
-    // FIXED: Set both req.user and req.id for compatibility with your controllers
     req.user = user;
-    req.id = user._id; // Your controllers expect req.id
-    req.role = user.role; // Your controllers expect req.role
-    
+    req.id = user._id;
+    req.role = user.role;
     next();
   } catch (error) {
-    console.error("Authentication error:", error.message);
-
     if (error.name === "TokenExpiredError") {
-      return res.status(401).json({
-        message: "Token has expired. Please sign in again.",
-        success: false,
-      });
+      return unauthorized(res, "Token has expired. Please sign in again.");
     }
     if (error.name === "JsonWebTokenError") {
-      return res.status(401).json({
-        message: "Invalid token. Please sign in again.",
-        success: false,
-      });
+      return unauthorized(res, "Invalid token. Please sign in again.");
     }
-
-    return res.status(401).json({
-      message: "Unauthorized. Please login to continue.",
-      success: false,
-    });
+    next(error);
   }
 };
 
-export const requireRole = (...requiredRoles) => {
-  return (req, res, next) => {
-    if (!req.user || !req.user.role) {
+export const requireRole =
+  (...requiredRoles) =>
+  (req, res, next) => {
+    if (!req.role || !requiredRoles.includes(req.role)) {
       return res.status(403).json({
         success: false,
-        message: "Forbidden: User role not available.",
+        message: `Forbidden: requires role ${requiredRoles.join(" or ")}.`,
       });
     }
-
-    const userRole = req.user.role;
-
-    if (!requiredRoles.includes(userRole)) {
-      return res.status(403).json({
-        success: false,
-        message: `Forbidden: You do not have the required permissions. Requires role: ${requiredRoles.join(
-          " or "
-        )}.`,
-      });
-    }
-
     next();
   };
-};
 
 export default isAuthenticated;

@@ -1,59 +1,53 @@
-// ===== CORRECTED USER ROUTES (user.route.js) =====
 import express from "express";
 import {
-    register,
-    login,
-    logout,
-    getProfile,
-    updateProfile,
-    updateProfilePhoto,
-    addAddress,
-    updateAddress,
-    deleteAddress,
-    forgotPassword,
-    resetPassword,
-    changePassword,
-    getAllUsers,
-    deleteAccount,
-    getCurrentUser
+  register,
+  login,
+  logout,
+  getProfile,
+  updateProfile,
+  updateProfilePhoto,
+  addAddress,
+  updateAddress,
+  deleteAddress,
+  forgotPassword,
+  resetPassword,
+  changePassword,
+  getAllUsers,
+  deleteAccount,
 } from "../controllers/user.controller.js";
 import { isAuthenticated, requireRole } from "../middlewares/isAuthenticated.js";
-import upload from "../middlewares/multer.js";
+import upload, { cleanupFiles, handleMulterError } from "../middlewares/multer.js";
+import { authLimiter } from "../middlewares/rateLimiter.js";
+import { validateIdParam } from "../middlewares/validation.js";
 
 const router = express.Router();
 
-// --- PUBLIC ROUTES ---
-router.post("/register", register);
-router.post("/login", login);
+router.post("/register", authLimiter, register);
+router.post("/login", authLimiter, login);
 router.post("/logout", logout);
-router.post("/forgot-password", forgotPassword);
-router.post("/reset-password/:token", resetPassword);
+router.post("/forgot-password", authLimiter, forgotPassword);
+router.post("/reset-password/:token", authLimiter, resetPassword);
 
-// --- AUTHENTICATED ROUTES ---
 router.use(isAuthenticated);
 
-// Current user
-router.get("/me", getCurrentUser);
-
-// Profile management
+router.get("/me", getProfile);
 router.get("/profile", getProfile);
-// *** CHANGED FROM PATCH ***
-router.put("/profile", updateProfile); 
-// *** CHANGED FROM PATCH ***
-router.put("/profile-photo", upload.single("profilePhoto"), updateProfilePhoto); 
+router.put("/profile", updateProfile);
+router.put(
+  "/profile-photo",
+  upload.single("profilePhoto"),
+  handleMulterError,
+  cleanupFiles,
+  updateProfilePhoto
+);
 
 router.post("/change-password", changePassword);
 router.delete("/account", deleteAccount);
 
-// Address management
-// *** CORRECTED ROUTE PATH ***
-router.post("/address", addAddress); 
-router.put("/address/:addressId", updateAddress);
-router.delete("/address/:addressId", deleteAddress);
+router.post("/address", addAddress);
+router.put("/address/:addressId", validateIdParam("addressId"), updateAddress);
+router.delete("/address/:addressId", validateIdParam("addressId"), deleteAddress);
 
-// --- ADMIN ONLY ROUTES ---
 router.get("/", requireRole("admin"), getAllUsers);
-
-
 
 export default router;
