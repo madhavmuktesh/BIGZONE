@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import React, { createContext, useState, useContext, useEffect, useCallback, useMemo } from "react";
 import { getCurrentUserAPI, logoutAPI } from "../services/api.js";
 
 const AuthContext = createContext({
@@ -18,7 +18,7 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const checkAuthStatus = async () => {
+  const checkAuthStatus = useCallback(async () => {
     try {
       setLoading(true);
       const data = await getCurrentUserAPI();
@@ -38,19 +38,19 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     checkAuthStatus();
-  }, []);
+  }, [checkAuthStatus]);
 
-  const login = (userData) => {
+  const login = useCallback((userData) => {
     setUser(userData);
     setToken("cookie-based");
     localStorage.setItem("user", JSON.stringify(userData));
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       setLoading(true);
       await logoutAPI();
@@ -62,19 +62,22 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem("user");
       setLoading(false);
     }
-  };
+  }, []);
 
-  const value = {
-    user,
-    setUser,
-    token,
-    isAuthenticated: !!user && !!token,
-    loading,
-    login,
-    logout,
-    getUserId: () => user?._id || user?.id,
-    checkAuthStatus,
-  };
+  const value = useMemo(
+    () => ({
+      user,
+      setUser,
+      token,
+      isAuthenticated: !!user && !!token,
+      loading,
+      login,
+      logout,
+      getUserId: () => user?._id || user?.id,
+      checkAuthStatus,
+    }),
+    [user, token, loading, login, logout, checkAuthStatus]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

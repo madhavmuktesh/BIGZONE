@@ -289,6 +289,8 @@ const Header = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const inAddressArea = /^\/(address|addaddress)/.test(pathname);
+
   useEffect(() => {
     if (!isAuthenticated) {
       setCity("");
@@ -307,7 +309,7 @@ const Header = () => {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, pathname]);
+  }, [isAuthenticated, inAddressArea]);
 
   const signOut = async () => {
     setMenuOpen(false);
