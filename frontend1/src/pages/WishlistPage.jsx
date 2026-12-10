@@ -1,33 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api.js";
 import { useWishlist } from "../context/WishlistContext.jsx";
 import ProductGrid from "../components/ProductGrid.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
+const WISHLIST_CHUNK = 50;
+
 const WishlistPage = () => {
-  const { ids } = useWishlist();
+  const { ids, prune } = useWishlist();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const fetched = useRef(new Set());
+
   useEffect(() => {
-    if (ids.length === 0) {
+    const missing = ids.filter((id) => !fetched.current.has(id));
+    if (missing.length === 0) {
       setLoading(false);
       return undefined;
     }
 
     let cancelled = false;
     setLoading(true);
-    apiRequest("/products?limit=200")
-      .then((data) => !cancelled && setProducts(data.products || []))
+    setError("");
+
+    const chunks = [];
+    for (let i = 0; i < missing.length; i += WISHLIST_CHUNK) chunks.push(missing.slice(i, i + WISHLIST_CHUNK));
+
+    Promise.all(chunks.map((chunk) => apiRequest(`/products?ids=${chunk.join(",")}&limit=${WISHLIST_CHUNK}`)))
+      .then((responses) => {
+        if (cancelled) return;
+        const loaded = responses.flatMap((data) => data.products || []);
+        missing.forEach((id) => fetched.current.add(id));
+        const gone = missing.filter((id) => !loaded.some((l) => l._id === id));
+        if (gone.length) prune(gone);
+        setProducts((prev) => [...prev.filter((p) => !loaded.some((l) => l._id === p._id)), ...loaded]);
+      })
       .catch((err) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
 
     return () => {
       cancelled = true;
     };
-  }, [ids.length]);
+  }, [ids, prune]);
 
   const saved = useMemo(
     () => ids.map((id) => products.find((p) => p._id === id)).filter(Boolean),

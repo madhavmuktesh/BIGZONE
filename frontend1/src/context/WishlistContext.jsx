@@ -74,6 +74,7 @@ export const WishlistProvider = ({ children }) => {
       has: (id) => ids.includes(id),
       toggle,
       remove: (id) => persist(ids.filter((item) => item !== id)),
+      prune: (gone) => persist(ids.filter((item) => !gone.includes(item))),
     }),
     [ids, toggle, persist]
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useCart } from "../../context/CartContext.jsx";
@@ -287,6 +287,7 @@ const CheckoutPage = () => {
   const { state: addressState, selectedId, setSelectedId, reload: reloadAddresses } = useAddresses();
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState("");
+  const orderKey = useRef(crypto.randomUUID());
 
   const selectedAddress = addressState.addresses.find((a) => a._id === selectedId);
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
@@ -303,6 +304,7 @@ const CheckoutPage = () => {
       const data = buyNow
         ? await apiRequest("/orders/buy-now", {
             method: "POST",
+            headers: { "Idempotency-Key": orderKey.current },
             body: {
               buyNowItem: { productId: buyNow.productId, quantity: buyNow.quantity },
               shippingAddress,
@@ -311,6 +313,7 @@ const CheckoutPage = () => {
           })
         : await apiRequest("/orders/create", {
             method: "POST",
+            headers: { "Idempotency-Key": orderKey.current },
             body: { shippingAddress, paymentMethod: "COD" },
           });
 

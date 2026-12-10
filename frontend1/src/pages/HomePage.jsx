@@ -56,6 +56,7 @@ const Rail = ({ title, subtitle, to, linkLabel, products, loading, alt }) => {
 const HomePage = () => {
   const { isAuthenticated } = useAuth();
   const [products, setProducts] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -63,7 +64,10 @@ const HomePage = () => {
     setLoading(true);
     setError("");
     apiRequest("/products?limit=200")
-      .then((data) => setProducts(data.products || []))
+      .then((data) => {
+        setProducts(data.products || []);
+        setTotalCount(data.pagination?.totalCount ?? data.products?.length ?? 0);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   };
@@ -88,7 +92,8 @@ const HomePage = () => {
     return counts;
   }, [products]);
 
-  const visibleCategories = CATEGORIES.filter((c) => loading || categoryCounts.has(c.name));
+  const catalogueTruncated = totalCount > products.length;
+  const visibleCategories = CATEGORIES.filter((c) => loading || catalogueTruncated || categoryCounts.has(c.name));
 
   return (
     <main>
@@ -116,7 +121,7 @@ const HomePage = () => {
             {!loading && products.length > 0 && (
               <div className="hero-stats">
                 <div>
-                  <strong>{products.length}</strong>
+                  <strong>{totalCount || products.length}</strong>
                   <span>Products</span>
                 </div>
                 <div>
@@ -124,7 +129,7 @@ const HomePage = () => {
                   <span>Eco picks</span>
                 </div>
                 <div>
-                  <strong>{categoryCounts.size}</strong>
+                  <strong>{catalogueTruncated ? CATEGORIES.length : categoryCounts.size}</strong>
                   <span>Categories</span>
                 </div>
               </div>
@@ -177,7 +182,7 @@ const HomePage = () => {
                       <i className={`fas ${category.icon}`} aria-hidden="true" />
                     </span>
                     <strong>{category.name}</strong>
-                    {!loading && (
+                    {!loading && !catalogueTruncated && (
                       <span className="count">
                         {categoryCounts.get(category.name)} {categoryCounts.get(category.name) === 1 ? "item" : "items"}
                       </span>
