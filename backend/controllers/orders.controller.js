@@ -114,9 +114,20 @@ const updateUserEcoStats = async (userId, orderItems) => {
  * Places an order inside a transaction. Prices always come from the database and
  * stock is decremented atomically so concurrent orders cannot oversell.
  */
-const placeOrder = async ({ userId, shippingAddress, paymentMethod, loadLines, note, clearCart }) => {
+const readIdempotencyKey = (req) => {
+  const key = req.get("Idempotency-Key");
+  return key && key.length <= 64 ? key : undefined;
+};
+
+const findOrderByKey = (userId, idempotencyKey) =>
+  idempotencyKey ? populateOrder(Order.findOne({ userId, idempotencyKey })).exec() : null;
+
+const placeOrder = async ({ userId, shippingAddress, paymentMethod, loadLines, note, clearCart, idempotencyKey }) => {
   if (paymentMethod !== "COD") throw new HttpError(400, "Only COD is supported");
   assertShippingAddress(shippingAddress);
+
+  const existing = await findOrderByKey(userId, idempotencyKey);
+  if (existing) return existing;
 
   const session = await mongoose.startSession();
   let createdOrder;
@@ -153,6 +164,7 @@ const placeOrder = async ({ userId, shippingAddress, paymentMethod, loadLines, n
         [
           {
             userId,
+            idempotencyKey,
             products: orderItems,
             totalCost: round2(subtotal + tax + shipping),
             costBreakdown: { subtotal, tax, shipping, discount: 0 },
@@ -176,6 +188,12 @@ const placeOrder = async ({ userId, shippingAddress, paymentMethod, loadLines, n
         await Cart.findOneAndUpdate({ user: userId }, { items: [], totalPrice: 0 }, { session });
       }
     });
+  } catch (error) {
+    if (error.code === 11000 && idempotencyKey) {
+      const duplicate = await findOrderByKey(userId, idempotencyKey);
+      if (duplicate) return duplicate;
+    }
+    throw error;
   } finally {
     await session.endSession();
   }
@@ -199,6 +217,7 @@ export const createOrderFromCart = asyncHandler(async (req, res) => {
     paymentMethod,
     note: "Order placed successfully",
     clearCart: true,
+    idempotencyKey: readIdempotencyKey(req),
     loadLines: async (session) => {
       const cart = await Cart.findOne({ user: req.id }).populate("items.product").session(session);
       if (!cart || cart.items.length === 0) throw new HttpError(400, "Cart is empty");
@@ -228,6 +247,7 @@ export const createOrderFromBuyNow = asyncHandler(async (req, res) => {
     paymentMethod,
     note: "Order placed via Buy Now",
     clearCart: false,
+    idempotencyKey: readIdempotencyKey(req),
     loadLines: async (session) => {
       const product = await Product.findById(buyNowItem.productId).session(session);
       if (!product) throw new HttpError(404, "Product not found");
@@ -489,19 +509,15 @@ export const getSellerOrderSummary = asyncHandler(async (req, res) => {
 
   const [row] = await Order.aggregate([
     { $match: { "products.product": { $in: sellerProductIds } } },
+    { $project: { orderStatus: 1, costBreakdown: 1, "products.product": 1, "products.priceAtPurchase": 1, "products.quantity": 1 } },
+    { $unwind: "$products" },
+    { $match: { "products.product": { $in: sellerProductIds } } },
     {
-      $addFields: {
-        sellerSubtotal: {
-          $sum: {
-            $map: {
-              input: {
-                $filter: { input: "$products", as: "line", cond: { $in: ["$$line.product", sellerProductIds] } },
-              },
-              as: "line",
-              in: { $multiply: ["$$line.priceAtPurchase", "$$line.quantity"] },
-            },
-          },
-        },
+      $group: {
+        _id: "$_id",
+        orderStatus: { $first: "$orderStatus" },
+        costBreakdown: { $first: "$costBreakdown" },
+        sellerSubtotal: { $sum: { $multiply: ["$products.priceAtPurchase", "$products.quantity"] } },
       },
     },
     {

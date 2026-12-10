@@ -229,17 +229,22 @@ export const createMultipleProducts = asyncHandler(async (req, res) => {
 });
 
 export const getAllProducts = asyncHandler(async (req, res) => {
-  const { page, limit } = req.query;
+  const { page, limit, ids } = req.query;
   const { pageNumber, pageSize, skip } = getPagination(page, limit, { defaultLimit: 100, maxLimit: 200 });
 
+  const idList = typeof ids === "string"
+    ? ids.split(",").filter((id) => /^[a-f\d]{24}$/i.test(id)).slice(0, 50)
+    : null;
+  const filter = idList ? { _id: { $in: idList } } : {};
+
   const [products, totalCount] = await Promise.all([
-    Product.find({}, LIST_PROJECTION)
+    Product.find(filter, LIST_PROJECTION)
       .populate("createdBy", SELLER_FIELDS)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(pageSize)
       .lean(),
-    Product.estimatedDocumentCount(),
+    idList ? Product.countDocuments(filter) : Product.estimatedDocumentCount(),
   ]);
 
   return res.status(200).json({

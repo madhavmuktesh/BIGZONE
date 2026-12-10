@@ -225,6 +225,7 @@ const orderSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    idempotencyKey: { type: String, select: false, maxlength: 64 },
   },
   {
     timestamps: true,
@@ -236,6 +237,10 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ userId: 1, orderPlacedAt: -1 });
 orderSchema.index({ userId: 1, orderStatus: 1, orderPlacedAt: -1 });
 orderSchema.index({ "products.product": 1, orderPlacedAt: -1 });
+orderSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }
+);
 
 orderSchema.virtual("orderAge").get(function () {
   if (!this.orderPlacedAt) return 0;
