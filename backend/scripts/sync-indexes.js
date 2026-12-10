@@ -12,6 +12,7 @@ import Address from "../models/Address.js";
  *   npm run indexes                 dry run: print what would be created and dropped
  *   npm run indexes -- --apply      create missing indexes and drop the redundant ones below
  *
+ * An index that conflicts with an existing one (e.g. a different text index) is reported and skipped.
  * Only the indexes listed in REDUNDANT are ever dropped; each is a strict prefix of a
  * compound index the models now declare, so no query loses index support.
  * Rollback: re-create a dropped index with db.<collection>.createIndex(<key>).
@@ -44,7 +45,15 @@ const main = async () => {
     if (!toCreate.length && !toDrop.length) console.log("  up to date");
 
     if (!apply) continue;
-    if (toCreate.length) await model.createIndexes();
+    for (const [key, options] of model.schema.indexes()) {
+      if (!toCreate.some((missing) => JSON.stringify(missing) === JSON.stringify(key))) continue;
+      try {
+        await model.collection.createIndex(key, options);
+      } catch (error) {
+        if (![85, 86].includes(error.code)) throw error;
+        console.log(`  ! skipped ${JSON.stringify(key)}: conflicts with an existing index (${error.codeName})`);
+      }
+    }
     for (const name of toDrop) await model.collection.dropIndex(name);
   }
 
