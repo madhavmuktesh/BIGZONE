@@ -1,139 +1,384 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import "../../styles/OrderDetailsPage.css";
-import { API_BASE_URL as API_BASE } from "../../config.js";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { apiRequest } from "../../services/api.js";
+import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
+import EmptyState from "../../components/ui/EmptyState.jsx";
+import StatusBadge from "../../components/ui/StatusBadge.jsx";
+import { CancelOrderModal, LineImage, TrackingNumber } from "./OrderParts.jsx";
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  orderCode,
+  productImage,
+  useInvoiceDownload,
+} from "./orderUtils.js";
+import "../../styles/orders.css";
 
-const API_ENDPOINTS = {
-  ORDER: (id) => `${API_BASE}/orders/${id}`,
-  INVOICE: (id) => `${API_BASE}/orders/${id}/invoice`,
+const FLOW = [
+  { status: "pending", label: "Placed", icon: "fa-clipboard-list" },
+  { status: "confirmed", label: "Confirmed", icon: "fa-circle-check" },
+  { status: "processing", label: "Processing", icon: "fa-gears" },
+  { status: "shipped", label: "Shipped", icon: "fa-truck-fast" },
+  { status: "delivered", label: "Delivered", icon: "fa-box-open" },
+];
+
+const PAYMENT_LABELS = { COD: "Cash on delivery" };
+
+const classifyError = (message) => {
+  if (/not authorized/i.test(message)) return "forbidden";
+  if (/not found|invalid/i.test(message)) return "missing";
+  return "failed";
 };
 
-const currency = (n) => `₹${Number(n || 0).toFixed(2)}`;
+const Stepper = ({ order }) => {
+  const currentIndex = FLOW.findIndex((step) => step.status === order.orderStatus);
+  const reachedAt = (status) => order.statusHistory?.find((entry) => entry.status === status)?.updatedAt;
+
+  return (
+    <ol className="ord-stepper" aria-label="Order progress">
+      {FLOW.map((step, index) => {
+        const done = index < currentIndex;
+        const current = index === currentIndex;
+        const date = reachedAt(step.status);
+        return (
+          <li
+            key={step.status}
+            className={`ord-step ${done ? "is-done" : ""} ${current ? "is-current" : ""}`}
+            aria-current={current ? "step" : undefined}
+          >
+            <span className="ord-step-dot">
+              <i className={`fas ${done ? "fa-check" : step.icon}`} aria-hidden="true" />
+            </span>
+            <span className="ord-step-label">{step.label}</span>
+            {date && (done || current) && <span className="ord-step-date">{formatDate(date)}</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
+const CancelledBanner = ({ order }) => (
+  <div className="alert alert-error ord-cancelled" role="status">
+    <i className="fas fa-ban" aria-hidden="true" />
+    <div>
+      <strong>This order was cancelled{order.cancelledAt ? ` on ${formatDate(order.cancelledAt)}` : ""}.</strong>
+      {order.cancellationReason && <p>Reason: {order.cancellationReason}</p>}
+    </div>
+  </div>
+);
+
+const ItemsTable = ({ order }) => (
+  <div className="table-wrap ord-table">
+    <table className="table">
+      <thead>
+        <tr>
+          <th scope="col">Product</th>
+          <th scope="col">Price</th>
+          <th scope="col">Qty</th>
+          <th scope="col" className="text-right">
+            Total
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {order.products.map((item, index) => {
+          const product = item.product;
+          const name = product?.productname || "Product no longer available";
+          return (
+            <tr key={`${product?._id || "removed"}-${index}`}>
+              <td>
+                <div className="ord-product-cell">
+                  <LineImage src={productImage(product)} alt={product ? name : ""} />
+                  {product ? (
+                    <Link to={`/products/${product._id}`} className="ord-item-name">
+                      {name}
+                    </Link>
+                  ) : (
+                    <span className="ord-item-name">{name}</span>
+                  )}
+                </div>
+              </td>
+              <td data-label="Price">{formatMoney(item.priceAtPurchase)}</td>
+              <td data-label="Qty">{item.quantity}</td>
+              <td data-label="Total" className="text-right fw-700">
+                {formatMoney(item.priceAtPurchase * item.quantity)}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+);
+
+const History = ({ history }) => {
+  const entries = [...(history || [])].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+  return (
+    <ol className="timeline">
+      {entries.map((entry, index) => (
+        <li key={`${entry.status}-${entry.updatedAt}-${index}`}>
+          <div className="row row-wrap">
+            <StatusBadge status={entry.status} />
+            <span className="muted text-sm">{formatDateTime(entry.updatedAt)}</span>
+          </div>
+          {entry.note && <p className="text-sm mt-1">{entry.note}</p>}
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+const DetailsSkeleton = () => (
+  <div className="stack" aria-busy="true" aria-label="Loading order">
+    <div className="skeleton ord-skel-body" />
+    <div className="layout-sidebar">
+      <div className="skeleton ord-skel-tall" />
+      <div className="skeleton ord-skel-tall" />
+    </div>
+  </div>
+);
 
 const OrderDetailsPage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState("");
+  const [state, setState] = useState({ loading: true, error: "", order: null });
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const { download, busyId } = useInvoiceDownload();
 
-  useEffect(() => {
-    fetchOrder();
+  const load = useCallback(async () => {
+    setState({ loading: true, error: "", order: null });
+    try {
+      const data = await apiRequest(`/orders/${id}`);
+      setState({ loading: false, error: "", order: data.order });
+    } catch (err) {
+      setState({ loading: false, error: err.message || "Could not load this order.", order: null });
+    }
   }, [id]);
 
-  const fetchOrder = async () => {
-    setLoading(true);
-    setErr("");
+  useEffect(() => {
+    load();
+  }, [load]);
 
-    try {
-      const res = await fetch(API_ENDPOINTS.ORDER(id), {
-        credentials: "include",
-        headers: { Accept: "application/json" },
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to load order");
-      }
-
-      setOrder(data.order);
-    } catch (error) {
-      setErr(error.message || "Failed to load order");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const downloadInvoice = () => {
-    window.open(API_ENDPOINTS.INVOICE(id), "_blank", "noopener,noreferrer");
-  };
+  const { loading, error, order } = state;
+  const crumbs = [
+    { label: "Home", to: "/" },
+    { label: "My orders", to: "/orders" },
+    { label: order ? orderCode(order) : "Order" },
+  ];
 
   if (loading) {
     return (
-      <div className="page-background" style={{ padding: 20 }}>
-        Loading order...
-      </div>
+      <main className="page">
+        <div className="container">
+          <Breadcrumbs items={crumbs} />
+          <DetailsSkeleton />
+        </div>
+      </main>
     );
   }
 
-  if (err) {
+  if (error || !order) {
+    const kind = classifyError(error);
     return (
-      <div className="page-background" style={{ padding: 20 }}>
-        <p>{err}</p>
-        <button onClick={() => navigate("/orders")}>Back to Orders</button>
-      </div>
+      <main className="page">
+        <div className="container container-narrow">
+          <Breadcrumbs items={crumbs} />
+          {kind === "failed" ? (
+            <div className="alert alert-error" role="alert">
+              <span className="grow">{error}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={load}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <EmptyState
+              icon={kind === "forbidden" ? "fa-lock" : "fa-magnifying-glass"}
+              title={kind === "forbidden" ? "You cannot view this order" : "Order not found"}
+              message={
+                kind === "forbidden"
+                  ? "This order belongs to another account."
+                  : "We could not find an order with this link. It may have been removed."
+              }
+              actionLabel="Back to my orders"
+              actionTo="/orders"
+            />
+          )}
+        </div>
+      </main>
     );
   }
 
-  if (!order) return null;
+  const costs = order.costBreakdown || {};
+  const address = order.shippingAddress || {};
+  const cancelled = order.orderStatus === "cancelled";
 
   return (
-    <div className="page-background" style={{ padding: 20 }}>
-      <button onClick={() => navigate("/orders")}>Back to Orders</button>
+    <main className="page">
+      <div className="container">
+        <Breadcrumbs items={crumbs} />
 
-      <div className="order-details-card">
-        <h1>Order Details</h1>
-        <p><strong>Order ID:</strong> {order._id}</p>
-        <p><strong>Status:</strong> {order.orderStatus}</p>
-        <p><strong>Payment:</strong> {order.paymentMethod}</p>
-        <p><strong>Payment Status:</strong> {order.paymentStatus}</p>
-        <p>
-          <strong>Placed At:</strong>{" "}
-          {order.orderPlacedAt ? new Date(order.orderPlacedAt).toLocaleString() : "—"}
-        </p>
-
-        <h2>Shipping Address</h2>
-        <p>{order.shippingAddress?.fullName}</p>
-        <p>{order.shippingAddress?.mobile}</p>
-        <p>{order.shippingAddress?.house}</p>
-        <p>{order.shippingAddress?.area}</p>
-        <p>
-          {order.shippingAddress?.city}, {order.shippingAddress?.state} -{" "}
-          {order.shippingAddress?.pincode}
-        </p>
-        <p>{order.shippingAddress?.country}</p>
-
-        <h2>Items</h2>
-        {order.products?.map((item, idx) => (
-          <div key={idx} className="order-item-box">
-            <p><strong>Product:</strong> {item.product?.productname || "Product"}</p>
-            <p><strong>Quantity:</strong> {item.quantity}</p>
-            <p><strong>Price:</strong> {currency(item.priceAtPurchase)}</p>
-            <p>
-              <strong>Line Total:</strong> {currency(item.priceAtPurchase * item.quantity)}
-            </p>
+        <div className="page-header">
+          <div>
+            <div className="row row-wrap">
+              <h1>Order {orderCode(order)}</h1>
+              <StatusBadge status={order.orderStatus} />
+            </div>
+            <p>Placed on {formatDateTime(order.orderPlacedAt || order.createdAt)}</p>
           </div>
-        ))}
-
-        <h2>Cost Breakdown</h2>
-        <p>Subtotal: {currency(order.costBreakdown?.subtotal)}</p>
-        <p>Tax: {currency(order.costBreakdown?.tax)}</p>
-        <p>Shipping: {currency(order.costBreakdown?.shipping)}</p>
-        <p>Discount: {currency(order.costBreakdown?.discount)}</p>
-        <p><strong>Total: {currency(order.totalCost)}</strong></p>
-
-        <div style={{ marginTop: 16 }}>
-          <button onClick={downloadInvoice}>Download Invoice</button>
+          <div className="page-header-actions">
+            <Link to="/orders" className="btn btn-secondary">
+              <i className="fas fa-arrow-left" aria-hidden="true" /> All orders
+            </Link>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => download(order)}
+              disabled={busyId === order._id}
+            >
+              {busyId === order._id ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                <i className="fas fa-file-arrow-down" aria-hidden="true" />
+              )}
+              Download invoice
+            </button>
+            {order.canBeCancelled && (
+              <button type="button" className="btn btn-danger-outline" onClick={() => setCancelOpen(true)}>
+                Cancel order
+              </button>
+            )}
+          </div>
         </div>
 
-        {order.statusHistory?.length > 0 && (
-          <>
-            <h2>Status History</h2>
-            {order.statusHistory.map((entry, idx) => (
-              <div key={idx} className="order-item-box">
-                <p><strong>Status:</strong> {entry.status}</p>
-                <p>
-                  <strong>Updated At:</strong>{" "}
-                  {entry.updatedAt ? new Date(entry.updatedAt).toLocaleString() : "—"}
-                </p>
-                {entry.note && <p><strong>Note:</strong> {entry.note}</p>}
+        <section className="card card-pad ord-progress" aria-label="Order status">
+          {cancelled ? <CancelledBanner order={order} /> : <Stepper order={order} />}
+          {!cancelled && order.estimatedDelivery && order.orderStatus !== "delivered" && (
+            <p className="text-sm muted mt-4">
+              <i className="fas fa-calendar-day" aria-hidden="true" /> Estimated delivery{" "}
+              <strong>{formatDate(order.estimatedDelivery)}</strong>
+            </p>
+          )}
+          {order.orderStatus === "delivered" && (order.deliveredAt || order.actualDelivery) && (
+            <p className="text-sm muted mt-4">
+              <i className="fas fa-circle-check" aria-hidden="true" /> Delivered on{" "}
+              <strong>{formatDate(order.deliveredAt || order.actualDelivery)}</strong>
+            </p>
+          )}
+          {order.trackingNumber && (
+            <div className="mt-4">
+              <TrackingNumber value={order.trackingNumber} />
+            </div>
+          )}
+        </section>
+
+        <div className="layout-sidebar mt-5">
+          <div className="stack">
+            <section className="stack-sm" aria-labelledby="ord-items-title">
+              <h2 id="ord-items-title" className="ord-section-title">
+                Items ({order.products.length})
+              </h2>
+              <ItemsTable order={order} />
+            </section>
+
+            <section className="card card-pad" aria-labelledby="ord-history-title">
+              <h2 id="ord-history-title" className="card-title">
+                Status history
+              </h2>
+              {order.statusHistory?.length > 0 ? (
+                <History history={order.statusHistory} />
+              ) : (
+                <p className="muted">No status updates yet.</p>
+              )}
+            </section>
+          </div>
+
+          <aside className="stack" aria-label="Order information">
+            <section className="card card-pad">
+              <h2 className="card-title">Cost breakdown</h2>
+              <div className="stack-sm">
+                <div className="summary-row">
+                  <span>Subtotal</span>
+                  <span>{formatMoney(costs.subtotal)}</span>
+                </div>
+                <div className="summary-row">
+                  <span>GST</span>
+                  <span>{formatMoney(costs.tax)}</span>
+                </div>
+                <div className="summary-row">
+                  <span>Shipping</span>
+                  <span>{costs.shipping > 0 ? formatMoney(costs.shipping) : "Free"}</span>
+                </div>
+                {costs.discount > 0 && (
+                  <div className="summary-row">
+                    <span>Discount</span>
+                    <span>-{formatMoney(costs.discount)}</span>
+                  </div>
+                )}
+                <hr className="divider" />
+                <div className="summary-row total">
+                  <span>Total</span>
+                  <span>{formatMoney(order.totalCost)}</span>
+                </div>
               </div>
-            ))}
-          </>
-        )}
+            </section>
+
+            <section className="card card-pad">
+              <h2 className="card-title">Payment</h2>
+              <dl className="ord-kv">
+                <div>
+                  <dt>Method</dt>
+                  <dd>{PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}</dd>
+                </div>
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    <span className={`badge ${order.paymentStatus === "completed" ? "badge-success" : "badge-warning"}`}>
+                      {order.paymentStatus}
+                    </span>
+                  </dd>
+                </div>
+                {order.invoiceNumber && (
+                  <div>
+                    <dt>Invoice</dt>
+                    <dd>{order.invoiceNumber}</dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+
+            <section className="card card-pad">
+              <h2 className="card-title">Shipping address</h2>
+              <address className="ord-address">
+                <strong>{address.fullName}</strong>
+                <span>
+                  {address.house}, {address.area}
+                </span>
+                <span>
+                  {address.city}, {address.state} - {address.pincode}
+                </span>
+                <span>{address.country}</span>
+                <span className="muted">
+                  <i className="fas fa-phone" aria-hidden="true" /> {address.mobile}
+                </span>
+              </address>
+            </section>
+          </aside>
+        </div>
       </div>
-    </div>
+
+      {cancelOpen && (
+        <CancelOrderModal
+          order={order}
+          onClose={() => setCancelOpen(false)}
+          onCancelled={(updated) => {
+            setCancelOpen(false);
+            setState({ loading: false, error: "", order: updated });
+          }}
+        />
+      )}
+    </main>
   );
 };
 

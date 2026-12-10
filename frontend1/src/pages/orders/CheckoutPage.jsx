@@ -1,449 +1,466 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { useCart } from "../../context/CartContext";
-import { useAuth } from "../../context/AuthContext";
-import "../../styles/checkoutpage.css";
-import EcoCartSummary from "../../components/EcoCartSummary";
-import { API_BASE_URL } from "../../config.js";
+import { useCart } from "../../context/CartContext.jsx";
+import { apiRequest } from "../../services/api.js";
+import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
+import EmptyState from "../../components/ui/EmptyState.jsx";
+import EcoCartSummary from "../../components/EcoCartSummary.jsx";
+import { CostSummary, LineImage } from "./OrderParts.jsx";
+import { calcCosts, formatMoney, productImage } from "./orderUtils.js";
+import "../../styles/orders.css";
 
-const CheckoutPage = () => {
-  const { cart, clearCart } = useCart();
-  const { user, token } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+const CART_BLOCKING = ["PRODUCT_REMOVED", "OUT_OF_STOCK", "INSUFFICIENT_STOCK"];
 
-  const buyNowItem = location.state?.buyNowItem || null;
-  const isBuyNow = !!buyNowItem;
+const LINE_ISSUES = {
+  PRODUCT_REMOVED: "This product is no longer available.",
+  OUT_OF_STOCK: "This product is out of stock.",
+  INSUFFICIENT_STOCK: "Not enough stock for this quantity.",
+};
 
-  const checkoutItems = isBuyNow
-    ? [
-        {
-          product: {
-            _id: buyNowItem.productId,
-            productname: buyNowItem.productname,
-            productprice: buyNowItem.productprice,
-            images: [{ url: buyNowItem.image }],
-          },
-          quantity: buyNowItem.quantity,
-          priceAtAddition: buyNowItem.productprice,
-        },
-      ]
-    : cart?.items || [];
+const crumbs = [{ label: "Home", to: "/" }, { label: "Cart", to: "/cart" }, { label: "Checkout" }];
 
-  const subtotal = isBuyNow
-    ? (buyNowItem?.productprice || 0) * (buyNowItem?.quantity || 0)
-    : cart?.totalPrice || 0;
+const toAddressPayload = (address) => ({
+  fullName: address.fullName,
+  mobile: address.mobile,
+  house: address.house,
+  area: address.area,
+  city: address.city,
+  state: address.state,
+  pincode: address.pincode,
+  country: address.country || "India",
+});
 
-  const [loading, setLoading] = useState(false);
-  const [savedAddresses, setSavedAddresses] = useState([]);
-  const [selectedAddressId, setSelectedAddressId] = useState("");
+const cartLines = (items) =>
+  items.map((item) => ({
+    id: item.product,
+    name: item.productDetails?.productname || "Unavailable product",
+    image: productImage(item.productDetails),
+    price: item.productDetails?.currentPrice ?? 0,
+    quantity: item.quantity,
+    productDetails: item.productDetails,
+    lineTotal: item.itemTotal || 0,
+    status: item.validationStatus,
+  }));
 
-  const [shippingAddress, setShippingAddress] = useState({
-    fullName: "",
-    mobile: "",
-    country: "India",
-    house: "",
-    area: "",
-    city: "",
-    state: "",
-    pincode: "",
-  });
+const buyNowLines = (product, quantity) => [
+  {
+    id: product._id,
+    name: product.productname,
+    image: productImage(product),
+    price: product.productprice,
+    quantity,
+    productDetails: { ecoScore: product.ecoScore, co2SavedKg: product.co2SavedKg },
+    lineTotal: product.productprice * quantity,
+    status: (product.stock?.quantity ?? 0) >= quantity ? "OK" : "INSUFFICIENT_STOCK",
+  },
+];
 
-  const fetchAddresses = async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/addresses`, {
-        credentials: "include",
-        headers: { Accept: "application/json" },
-      });
+const StepHeader = ({ number, title, action }) => (
+  <div className="co-step-head">
+    <span className="co-step-num" aria-hidden="true">
+      {number}
+    </span>
+    <h2 className="co-step-title">{title}</h2>
+    {action}
+  </div>
+);
 
-      const data = await res.json();
+const AddressCard = ({ address, selected, onSelect }) => (
+  <label className={`co-address ${selected ? "is-selected" : ""}`}>
+    <input
+      type="radio"
+      name="co-address"
+      className="co-radio"
+      checked={selected}
+      onChange={() => onSelect(address._id)}
+    />
+    <span className="co-address-mark" aria-hidden="true">
+      <i className="fas fa-check" />
+    </span>
+    <span className="co-address-body">
+      <span className="co-address-name">
+        {address.fullName}
+        {address.makeDefault && <span className="badge badge-primary">Default</span>}
+      </span>
+      <span>
+        {address.house}, {address.area}
+      </span>
+      <span>
+        {address.city}, {address.state} - {address.pincode}
+      </span>
+      <span>{address.country}</span>
+      <span className="muted">
+        <i className="fas fa-phone" aria-hidden="true" /> {address.mobile}
+      </span>
+    </span>
+  </label>
+);
 
-      if (data.success) {
-        const addresses = Array.isArray(data.addresses) ? data.addresses : [];
-        setSavedAddresses(addresses);
-
-        if (addresses.length > 0) {
-          const defaultAddress =
-            addresses.find((a) => a.makeDefault) || addresses[0];
-
-          setSelectedAddressId(defaultAddress._id);
-          setShippingAddress({
-            fullName: defaultAddress.fullName || "",
-            mobile: defaultAddress.mobile || "",
-            country: defaultAddress.country || "India",
-            house: defaultAddress.house || "",
-            area: defaultAddress.area || "",
-            city: defaultAddress.city || "",
-            state: defaultAddress.state || "",
-            pincode: defaultAddress.pincode || "",
-          });
-        }
-      }
-    } catch (err) {
-      console.error("Error fetching addresses:", err);
-    }
-  };
-
-  useEffect(() => {
-    if (user === undefined) return;
-
-    if (!user || !token) {
-      toast.error("Please sign in to checkout");
-      navigate("/login");
-      return;
-    }
-
-    if (!isBuyNow && cart && (!cart.items || cart.items.length === 0)) {
-      toast.error("Your cart is empty");
-      navigate("/cart");
-      return;
-    }
-
-    fetchAddresses();
-  }, [user, token, cart, navigate, isBuyNow]);
-
-  const handleSelectAddress = (address) => {
-    setSelectedAddressId(address._id);
-    setShippingAddress({
-      fullName: address.fullName || "",
-      mobile: address.mobile || "",
-      country: address.country || "India",
-      house: address.house || "",
-      area: address.area || "",
-      city: address.city || "",
-      state: address.state || "",
-      pincode: address.pincode || "",
-    });
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setShippingAddress((prev) => ({ ...prev, [name]: value }));
-    setSelectedAddressId("");
-  };
-
-  const handlePlaceOrder = async (e) => {
-    if (e) e.preventDefault();
-    if (loading) return;
-
-    if (
-      !shippingAddress.fullName?.trim() ||
-      !shippingAddress.mobile?.trim() ||
-      !shippingAddress.house?.trim() ||
-      !shippingAddress.area?.trim() ||
-      !shippingAddress.city?.trim() ||
-      !shippingAddress.state?.trim() ||
-      !shippingAddress.pincode?.trim()
-    ) {
-      toast.error("Please fill in all required shipping fields.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      let response;
-
-      if (isBuyNow) {
-        const orderPayload = {
-          shippingAddress: {
-            fullName: shippingAddress.fullName.trim(),
-            mobile: shippingAddress.mobile.trim(),
-            country: shippingAddress.country.trim(),
-            house: shippingAddress.house.trim(),
-            area: shippingAddress.area.trim(),
-            city: shippingAddress.city.trim(),
-            state: shippingAddress.state.trim(),
-            pincode: shippingAddress.pincode.trim(),
-          },
-          paymentMethod: "COD",
-          buyNowItem: {
-            productId: buyNowItem.productId,
-            quantity: buyNowItem.quantity,
-            priceAtPurchase: buyNowItem.productprice,
-          },
-        };
-
-        response = await fetch(`${API_BASE_URL}/orders/buy-now`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify(orderPayload),
-        });
-      } else {
-        if (!cart?.items || cart.items.length === 0) {
-          toast.error("Your cart is empty.");
-          navigate("/cart");
-          return;
-        }
-
-        const orderPayload = {
-          shippingAddress: {
-            fullName: shippingAddress.fullName.trim(),
-            mobile: shippingAddress.mobile.trim(),
-            country: shippingAddress.country.trim(),
-            house: shippingAddress.house.trim(),
-            area: shippingAddress.area.trim(),
-            city: shippingAddress.city.trim(),
-            state: shippingAddress.state.trim(),
-            pincode: shippingAddress.pincode.trim(),
-          },
-          paymentMethod: "COD",
-        };
-
-        response = await fetch(`${API_BASE_URL}/orders/create`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify(orderPayload),
-        });
-      }
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to place order");
-      }
-
-      toast.success("Order placed successfully!");
-
-      if (!isBuyNow) {
-        await clearCart();
-      }
-
-      setTimeout(() => navigate("/orders"), 1500);
-    } catch (error) {
-      console.error("Checkout error:", error);
-      toast.error(error.message || "Something went wrong during checkout");
-    } finally {
-      setLoading(false);
-    }
-  };
+const AddressSection = ({ state, selectedId, onSelect, onRetry }) => {
+  const { loading, error, addresses } = state;
 
   return (
-    <div className="cart-page-body">
+    <section className="card card-pad" aria-labelledby="co-address-title">
+      <StepHeader
+        number={1}
+        title="Delivery address"
+        action={
+          addresses.length > 0 ? (
+            <Link to="/addaddress" className="btn btn-soft btn-sm">
+              <i className="fas fa-plus" aria-hidden="true" /> Add new
+            </Link>
+          ) : null
+        }
+      />
+      <span id="co-address-title" className="sr-only">
+        Delivery address
+      </span>
 
-      <main className="cart-container">
-        <div className="breadcrumbs">
-          <button
-            type="button"
-            onClick={() => navigate(isBuyNow ? -1 : "/cart")}
-            className="breadcrumb-link"
-          >
-            {isBuyNow ? "Product" : "Cart"}
+      {loading && (
+        <div className="co-addresses" aria-busy="true">
+          {[0, 1].map((i) => (
+            <div key={i} className="skeleton co-skel-address" />
+          ))}
+        </div>
+      )}
+
+      {!loading && error && (
+        <div className="alert alert-error" role="alert">
+          <span className="grow">{error}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+            Try again
           </button>
-          <span>&gt;</span>
-          <span className="current-page">Checkout</span>
         </div>
+      )}
 
-        <div className="page-title">
-          <div className="icon-wrapper">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
-          </div>
-          <div>
-            <h1>Secure Checkout</h1>
-            <p>Review your delivery details and confirm your order.</p>
-          </div>
+      {!loading && !error && addresses.length === 0 && (
+        <div className="co-no-address">
+          <p className="muted">You have no saved addresses. Add one so we know where to deliver.</p>
+          <Link to="/addaddress" className="btn btn-primary">
+            <i className="fas fa-plus" aria-hidden="true" /> Add an address
+          </Link>
         </div>
+      )}
 
-        <div className="cart-layout">
-          <div className="cart-items-list checkout-form-card">
-            {savedAddresses.length > 0 && (
-              <div className="saved-addresses">
-                <h2>Saved Addresses</h2>
-                {savedAddresses.map((address) => (
-                  <div
-                    key={address._id}
-                    className={`address-card ${
-                      selectedAddressId === address._id ? "selected-address" : ""
-                    }`}
-                    onClick={() => handleSelectAddress(address)}
-                  >
-                    <input
-                      type="radio"
-                      checked={selectedAddressId === address._id}
-                      readOnly
-                    />
-                    <div>
-                      <h4>{address.fullName}</h4>
-                      <p>{address.mobile}</p>
-                      <p>{address.house}</p>
-                      <p>{address.area}</p>
-                      <p>
-                        {address.city}, {address.state} - {address.pincode}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+      {!loading && !error && addresses.length > 0 && (
+        <div className="co-addresses" role="radiogroup" aria-label="Choose a delivery address">
+          {addresses.map((address) => (
+            <AddressCard
+              key={address._id}
+              address={address}
+              selected={address._id === selectedId}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
 
-            <div className="checkout-section-header">
-              <h2>Shipping Details</h2>
-              <p>Enter the address where your order should be delivered.</p>
-            </div>
+const PaymentSection = () => (
+  <section className="card card-pad" aria-labelledby="co-payment-title">
+    <StepHeader number={2} title="Payment method" />
+    <span id="co-payment-title" className="sr-only">
+      Payment method
+    </span>
+    <label className="co-address is-selected co-pay">
+      <input type="radio" name="co-payment" className="co-radio" checked readOnly />
+      <span className="co-address-mark" aria-hidden="true">
+        <i className="fas fa-check" />
+      </span>
+      <span className="co-address-body">
+        <span className="co-address-name">
+          <i className="fas fa-hand-holding-dollar" aria-hidden="true" /> Cash on delivery
+        </span>
+        <span className="muted">Pay in cash when your order arrives. No online payment needed.</span>
+      </span>
+    </label>
+  </section>
+);
 
-            <form onSubmit={handlePlaceOrder} className="checkout-form">
-              <div className="checkout-form-grid">
-                <div className="checkout-field">
-                  <label htmlFor="fullName">Full Name *</label>
-                  <input
-                    id="fullName"
-                    type="text"
-                    name="fullName"
-                    value={shippingAddress.fullName}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-                <div className="checkout-field">
-                  <label htmlFor="mobile">Mobile Number *</label>
-                  <input
-                    id="mobile"
-                    type="text"
-                    name="mobile"
-                    value={shippingAddress.mobile}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="checkout-field">
-                <label htmlFor="house">House / Flat *</label>
-                <input
-                  id="house"
-                  type="text"
-                  name="house"
-                  value={shippingAddress.house}
-                  onChange={handleInputChange}
-                  required
-                />
-              </div>
-
-              <div className="checkout-field">
-                <label htmlFor="area">Area / Street *</label>
-                <input
-                  id="area"
-                  type="text"
-                  name="area"
-                  value={shippingAddress.area}
-                  onChange={handleInputChange}
-                  required
-                />
-              </div>
-
-              <div className="checkout-form-grid">
-                <div className="checkout-field">
-                  <label htmlFor="city">City *</label>
-                  <input
-                    id="city"
-                    type="text"
-                    name="city"
-                    value={shippingAddress.city}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-                <div className="checkout-field">
-                  <label htmlFor="state">State *</label>
-                  <input
-                    id="state"
-                    type="text"
-                    name="state"
-                    value={shippingAddress.state}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="checkout-form-grid">
-                <div className="checkout-field">
-                  <label htmlFor="pincode">Pincode *</label>
-                  <input
-                    id="pincode"
-                    type="text"
-                    name="pincode"
-                    value={shippingAddress.pincode}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-                <div className="checkout-field">
-                  <label htmlFor="country">Country *</label>
-                  <input
-                    id="country"
-                    type="text"
-                    name="country"
-                    value={shippingAddress.country}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="checkout-note">Payment method: Cash on Delivery.</div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className={`btn ${loading ? "btn-disabled" : "btn-primary"}`}
-              >
-                {loading ? "Processing..." : "Place Order"}
-              </button>
-            </form>
-          </div>
-
-          <aside className="order-summary-card">
-            <h2>Final Summary</h2>
-
-            <div className="summary-rows">
-              {checkoutItems.map((item, idx) => (
-                <div className="summary-row" key={idx}>
-                  <span className="label">
-                    {item.product?.productname} x{item.quantity}
-                  </span>
-                  <span className="value">
-                    ₹
-                    {(
-                      (item.priceAtAddition || item.product?.productprice || 0) *
-                      item.quantity
-                    ).toFixed(2)}
-                  </span>
-                </div>
-              ))}
-
-              <div className="summary-row">
-                <span className="label">Items ({checkoutItems.length})</span>
-                <span className="value">₹{subtotal.toFixed(2)}</span>
-              </div>
-            </div>
-
-            <EcoCartSummary items={checkoutItems} />
-
-            <div className="summary-total summary-row">
-              <span className="label">Total to Pay</span>
-              <span className="value">₹{subtotal.toFixed(2)} (COD)</span>
-            </div>
-
-            <p className="checkout-warning">
-              Orders will be placed using Cash on Delivery.
+const ReviewSection = ({ lines }) => (
+  <section className="card card-pad" aria-labelledby="co-review-title">
+    <StepHeader number={3} title="Review items" />
+    <span id="co-review-title" className="sr-only">
+      Review items
+    </span>
+    <ul className="co-lines">
+      {lines.map((line) => (
+        <li key={line.id} className="co-line">
+          <LineImage src={line.image} alt={line.name} />
+          <div className="grow">
+            <Link to={`/products/${line.id}`} className="co-line-name">
+              {line.name}
+            </Link>
+            <p className="muted text-sm">
+              {formatMoney(line.price)} x {line.quantity}
             </p>
-          </aside>
+            {LINE_ISSUES[line.status] && <p className="cart-notice is-error">{LINE_ISSUES[line.status]}</p>}
+          </div>
+          <strong>{formatMoney(line.lineTotal)}</strong>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
+const useAddresses = () => {
+  const [state, setState] = useState({ loading: true, error: "", addresses: [] });
+  const [selectedId, setSelectedId] = useState("");
+
+  const load = useCallback(async () => {
+    setState((prev) => ({ ...prev, loading: true, error: "" }));
+    try {
+      const data = await apiRequest("/addresses");
+      const addresses = Array.isArray(data.addresses) ? data.addresses : [];
+      setState({ loading: false, error: "", addresses });
+      setSelectedId((current) => {
+        if (addresses.some((a) => a._id === current)) return current;
+        return (addresses.find((a) => a.makeDefault) || addresses[0])?._id || "";
+      });
+    } catch (err) {
+      setState({ loading: false, error: err.message || "Could not load your addresses.", addresses: [] });
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  return { state, selectedId, setSelectedId, reload: load };
+};
+
+const useCheckoutSource = (buyNow) => {
+  const { cart, error: cartError, fetchCart } = useCart();
+  const [cartReady, setCartReady] = useState(Boolean(buyNow));
+  const [product, setProduct] = useState(null);
+  const [productState, setProductState] = useState({ loading: Boolean(buyNow), error: "" });
+  const buyNowId = buyNow?.productId;
+
+  const loadSource = useCallback(async () => {
+    if (buyNowId) {
+      setProductState({ loading: true, error: "" });
+      try {
+        const data = await apiRequest(`/products/${buyNowId}`);
+        setProduct(data.product);
+        setProductState({ loading: false, error: "" });
+      } catch (err) {
+        setProductState({ loading: false, error: err.message || "Could not load this product." });
+      }
+      return;
+    }
+    await fetchCart();
+    setCartReady(true);
+  }, [buyNowId, fetchCart]);
+
+  useEffect(() => {
+    loadSource();
+  }, [loadSource]);
+
+  const lines = useMemo(() => {
+    if (buyNowId) return product ? buyNowLines(product, buyNow.quantity) : [];
+    return cartLines(cart?.items || []);
+  }, [buyNowId, buyNow, product, cart]);
+
+  const loading = buyNowId ? productState.loading : !cartReady;
+  const error = buyNowId ? productState.error : cartError;
+
+  return { lines, loading, error, reload: loadSource };
+};
+
+const CheckoutPage = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { fetchCart } = useCart();
+
+  const rawBuyNow = location.state?.buyNowItem;
+  const buyNow = useMemo(() => {
+    const quantity = Number(rawBuyNow?.quantity);
+    if (!rawBuyNow?.productId || !Number.isInteger(quantity) || quantity < 1) return null;
+    return { productId: rawBuyNow.productId, quantity };
+  }, [rawBuyNow]);
+
+  const { lines, loading, error, reload } = useCheckoutSource(buyNow);
+  const { state: addressState, selectedId, setSelectedId, reload: reloadAddresses } = useAddresses();
+  const [placing, setPlacing] = useState(false);
+  const [orderError, setOrderError] = useState("");
+
+  const selectedAddress = addressState.addresses.find((a) => a._id === selectedId);
+  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const unitCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const hasIssues = lines.some((line) => CART_BLOCKING.includes(line.status));
+  const costs = calcCosts(subtotal);
+
+  const placeOrder = async () => {
+    if (!selectedAddress || hasIssues || placing) return;
+    setPlacing(true);
+    setOrderError("");
+    try {
+      const shippingAddress = toAddressPayload(selectedAddress);
+      const data = buyNow
+        ? await apiRequest("/orders/buy-now", {
+            method: "POST",
+            body: {
+              buyNowItem: { productId: buyNow.productId, quantity: buyNow.quantity },
+              shippingAddress,
+              paymentMethod: "COD",
+            },
+          })
+        : await apiRequest("/orders/create", {
+            method: "POST",
+            body: { shippingAddress, paymentMethod: "COD" },
+          });
+
+      toast.success("Order placed successfully");
+      navigate(`/orders/${data.order._id}`, { replace: true });
+      if (!buyNow) fetchCart();
+    } catch (err) {
+      setOrderError(err.message || "We could not place your order. Please try again.");
+      if (!buyNow) fetchCart();
+      setPlacing(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="page">
+        <div className="container">
+          <Breadcrumbs items={crumbs} />
+          <div className="page-header">
+            <h1>Checkout</h1>
+          </div>
+          <div className="layout-sidebar" aria-busy="true" aria-label="Loading checkout">
+            <div className="stack">
+              <div className="skeleton co-skel-block" />
+              <div className="skeleton co-skel-block" />
+            </div>
+            <div className="skeleton co-skel-block" />
+          </div>
         </div>
       </main>
-    </div>
+    );
+  }
+
+  if (error && lines.length === 0) {
+    return (
+      <main className="page">
+        <div className="container container-narrow">
+          <Breadcrumbs items={crumbs} />
+          <div className="alert alert-error" role="alert">
+            <span className="grow">{error}</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>
+              Try again
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (lines.length === 0) {
+    return (
+      <main className="page">
+        <div className="container container-narrow">
+          <Breadcrumbs items={crumbs} />
+          <EmptyState
+            icon="fa-cart-shopping"
+            title="Nothing to check out"
+            message="Your cart is empty. Add something to your cart and come back to place your order."
+            actionLabel="Start shopping"
+            actionTo="/search"
+          />
+        </div>
+      </main>
+    );
+  }
+
+  const placeDisabled = placing || hasIssues || !selectedAddress;
+  const placeHint = hasIssues
+    ? "Some items are unavailable."
+    : !selectedAddress && !addressState.loading
+      ? "Choose a delivery address to continue."
+      : "";
+
+  return (
+    <main className="page">
+      <div className="container">
+        <Breadcrumbs items={crumbs} />
+        <div className="page-header">
+          <div>
+            <h1>Checkout</h1>
+            <p>{buyNow ? "Buying now. Your cart stays untouched." : "Review your order and place it."}</p>
+          </div>
+        </div>
+
+        {hasIssues && (
+          <div className="alert alert-warning cart-alert" role="alert">
+            <i className="fas fa-triangle-exclamation" aria-hidden="true" />
+            <div className="grow">
+              <strong>Some items are no longer available in the requested quantity.</strong>
+              <p>
+                {buyNow ? (
+                  <>Go back to the product and choose a lower quantity.</>
+                ) : (
+                  <>
+                    Update your <Link to="/cart">cart</Link> to continue.
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {orderError && (
+          <div className="alert alert-error cart-alert" role="alert">
+            <i className="fas fa-circle-exclamation" aria-hidden="true" />
+            <span className="grow">{orderError}</span>
+          </div>
+        )}
+
+        <div className="layout-sidebar">
+          <div className="stack">
+            <AddressSection
+              state={addressState}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onRetry={reloadAddresses}
+            />
+            <PaymentSection />
+            <ReviewSection lines={lines} />
+          </div>
+
+          <aside className="stack sticky" aria-label="Order summary">
+            <div className="card card-pad">
+              <h2 className="card-title">Order summary</h2>
+              <CostSummary subtotal={subtotal} itemCount={unitCount}>
+                {selectedAddress && (
+                  <p className="co-ship-to text-sm">
+                    <i className="fas fa-location-dot" aria-hidden="true" /> Delivering to{" "}
+                    <strong>{selectedAddress.fullName}</strong>, {selectedAddress.city} {selectedAddress.pincode}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg btn-block"
+                  onClick={placeOrder}
+                  disabled={placeDisabled}
+                >
+                  {placing ? <span className="spinner" aria-hidden="true" /> : <i className="fas fa-lock" aria-hidden="true" />}
+                  {placing ? "Placing order" : `Place order - ${formatMoney(costs.total)}`}
+                </button>
+                {placeHint && <p className="text-xs muted text-center">{placeHint}</p>}
+                <p className="text-xs muted text-center">
+                  By placing your order you agree to pay {formatMoney(costs.total)} in cash on delivery.
+                </p>
+              </CostSummary>
+            </div>
+            <EcoCartSummary items={lines} />
+          </aside>
+        </div>
+      </div>
+    </main>
   );
 };
 

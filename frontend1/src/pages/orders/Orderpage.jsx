@@ -1,434 +1,309 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import "../../styles/OrdersPage.css";
-import { API_BASE_URL as API_BASE } from "../../config.js";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiRequest } from "../../services/api.js";
+import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
+import EmptyState from "../../components/ui/EmptyState.jsx";
+import Pagination from "../../components/ui/Pagination.jsx";
+import StatusBadge from "../../components/ui/StatusBadge.jsx";
+import { CancelOrderModal, LineImage, TrackingNumber } from "./OrderParts.jsx";
+import { formatDate, formatMoney, orderCode, productImage, useInvoiceDownload } from "./orderUtils.js";
+import "../../styles/orders.css";
 
-const API_ENDPOINTS = {
-  MY_ORDERS: `${API_BASE}/orders/my-orders`,
-  SEARCH_ORDERS: `${API_BASE}/orders/search`,
-  CANCEL_ORDER: (id) => `${API_BASE}/orders/${id}/cancel`,
-  INVOICE: (id) => `${API_BASE}/orders/${id}/invoice`,
-};
+const PAGE_SIZE = 5;
+const MAX_VISIBLE_ITEMS = 3;
+const SEARCH_DELAY = 400;
 
-const currency = (n) => `₹${Number(n || 0).toFixed(2)}`;
-const normalizeStatus = (status) => (status || "").toLowerCase().trim();
+const TABS = [
+  { value: "", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "processing", label: "Processing" },
+  { value: "shipped", label: "Shipped" },
+  { value: "delivered", label: "Delivered" },
+  { value: "cancelled", label: "Cancelled" },
+];
 
-const getItemImage = (item) => {
-  const firstImage = item?.product?.images?.[0];
-  if (!firstImage) return "";
-  if (typeof firstImage === "string") return firstImage;
-  if (typeof firstImage === "object") return firstImage.url || "";
-  return "";
-};
+const OrdersSkeleton = () => (
+  <div className="stack" aria-busy="true" aria-label="Loading your orders">
+    {[0, 1, 2].map((i) => (
+      <div key={i} className="card card-pad">
+        <div className="skeleton skeleton-line short" />
+        <div className="skeleton ord-skel-body" />
+      </div>
+    ))}
+  </div>
+);
 
-const getItemKey = (item, idx) =>
-  item?._id ||
-  item?.id ||
-  item?.product?._id ||
-  `${item?.product?.productname || "item"}-${idx}`;
-
-const StatusBadge = ({ status }) => {
-  const normalized = normalizeStatus(status);
-  const cls = normalized.replace(/\s+/g, "-");
+const OrderItems = ({ order }) => {
+  const visible = order.products.slice(0, MAX_VISIBLE_ITEMS);
+  const hidden = order.products.length - visible.length;
 
   return (
-    <span className={`status-badge status--${cls || "unknown"}`}>
-      {status || "Unknown"}
-    </span>
+    <ul className="ord-items">
+      {visible.map((item, index) => {
+        const product = item.product;
+        const name = product?.productname || "Product no longer available";
+        return (
+          <li key={`${product?._id || "removed"}-${index}`} className="ord-item">
+            <LineImage src={productImage(product)} alt={product ? name : ""} />
+            <div className="grow">
+              {product ? (
+                <Link to={`/products/${product._id}`} className="ord-item-name">
+                  {name}
+                </Link>
+              ) : (
+                <span className="ord-item-name">{name}</span>
+              )}
+              <p className="muted text-sm">
+                Qty {item.quantity} x {formatMoney(item.priceAtPurchase)}
+              </p>
+            </div>
+          </li>
+        );
+      })}
+      {hidden > 0 && (
+        <li className="muted text-sm">
+          + {hidden} more {hidden === 1 ? "item" : "items"}
+        </li>
+      )}
+    </ul>
   );
 };
 
-const OrderItemRow = ({ item, index }) => {
-  const name = item?.product?.productname ?? item?.name ?? "Product";
-  const price = item?.priceAtPurchase ?? item?.product?.productprice ?? 0;
-  const image = getItemImage(item);
-
-  return (
-    <div className="item-row" key={getItemKey(item, index)}>
-      <div className="item-icon-wrapper">
-        {image ? (
-          <img className="item-image" src={image} alt={name} />
-        ) : (
-          <svg
-            className="item-icon"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M3 7h18M3 12h18M3 17h18"
-            />
-          </svg>
-        )}
+const OrderCard = ({ order, invoiceBusy, onInvoice, onCancel }) => (
+  <article className="card ord-card" aria-label={`Order ${orderCode(order)}`}>
+    <header className="ord-card-head">
+      <div>
+        <p className="ord-code">Order {orderCode(order)}</p>
+        <p className="muted text-sm">Placed on {formatDate(order.orderPlacedAt || order.createdAt)}</p>
       </div>
-
-      <div className="item-details">
-        <h4 className="item-name">{name}</h4>
-        <p className="item-quantity">Quantity: {item?.quantity || 0}</p>
+      <StatusBadge status={order.orderStatus} />
+      <div className="ord-total">
+        <span className="muted text-xs">Total</span>
+        <strong>{formatMoney(order.totalCost)}</strong>
       </div>
+    </header>
 
-      <div className="item-price">
-        <p>{currency(price * (item?.quantity || 0))}</p>
-      </div>
+    <div className="ord-card-body">
+      <OrderItems order={order} />
     </div>
-  );
-};
 
-const canCancel = (status) => {
-  const s = normalizeStatus(status);
-  return s === "pending" || s === "confirmed";
-};
-
-const actionButtonsConfig = {
-  delivered: ["View Details", "Invoice"],
-  shipped: ["Track Order", "Invoice"],
-  "in transit": ["Track Order", "Cancel", "Invoice"],
-  processing: ["View Details", "Cancel", "Invoice"],
-  confirmed: ["View Details", "Cancel", "Invoice"],
-  pending: ["View Details", "Cancel", "Invoice"],
-};
-
-const OrderCard = ({ order, onCancel, onView, onTrack, onInvoice }) => {
-  const status = normalizeStatus(order.orderStatus || order.status);
-  const placedAt = order.orderPlacedAt || order.date;
-  const orderId = order._id || order.id || "—";
-
-  const subtotal = order?.costBreakdown?.subtotal ?? null;
-  const tax = order?.costBreakdown?.tax ?? null;
-  const shipping = order?.costBreakdown?.shipping ?? null;
-  const total = order?.totalCost ?? null;
-
-  const items = order.products || order.items || [];
-
-  const renderButton = (label) => {
-    switch (label) {
-      case "View Details":
-        return (
-          <button key={label} className="btn btn--primary" onClick={() => onView(order)}>
-            View Details
+    <footer className="ord-card-foot">
+      {order.trackingNumber ? <TrackingNumber value={order.trackingNumber} /> : <span />}
+      <div className="ord-actions">
+        <Link to={`/orders/${order._id}`} className="btn btn-primary btn-sm">
+          View details
+        </Link>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => onInvoice(order)}
+          disabled={invoiceBusy}
+        >
+          {invoiceBusy ? (
+            <span className="spinner" aria-hidden="true" />
+          ) : (
+            <i className="fas fa-file-arrow-down" aria-hidden="true" />
+          )}
+          Invoice
+        </button>
+        {order.canBeCancelled && (
+          <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => onCancel(order)}>
+            Cancel order
           </button>
-        );
-      case "Track Order":
-        return (
-          <button key={label} className="btn btn--primary" onClick={() => onTrack(order)}>
-            Track Order
-          </button>
-        );
-      case "Cancel":
-        return canCancel(status) ? (
-          <button key={label} className="btn btn--danger" onClick={() => onCancel(order)}>
-            Cancel
-          </button>
-        ) : null;
-      case "Invoice":
-        return (
-          <button key={label} className="btn btn--secondary" onClick={() => onInvoice(order)}>
-            Download Invoice
-          </button>
-        );
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <article className="order-card">
-      <div className="card-header">
-        <div>
-          <h3 className="order-id">Order #{orderId}</h3>
-          <p className="order-date">
-            Placed on {placedAt ? new Date(placedAt).toLocaleDateString() : "—"}
-          </p>
-        </div>
-
-        <StatusBadge status={order.orderStatus || order.status} />
-      </div>
-
-      <div className="order-items">
-        {items.map((item, idx) => (
-          <OrderItemRow key={getItemKey(item, idx)} item={item} index={idx} />
-        ))}
-      </div>
-
-      <div className="totals">
-        {subtotal != null && (
-          <div className="totals-row">
-            <span>Subtotal</span>
-            <span>{currency(subtotal)}</span>
-          </div>
-        )}
-        {tax != null && (
-          <div className="totals-row">
-            <span>Tax</span>
-            <span>{currency(tax)}</span>
-          </div>
-        )}
-        {shipping != null && (
-          <div className="totals-row">
-            <span>Shipping</span>
-            <span>{currency(shipping)}</span>
-          </div>
-        )}
-        {total != null && (
-          <div className="totals-row totals-row--total">
-            <span>Total</span>
-            <span>{currency(total)}</span>
-          </div>
         )}
       </div>
+    </footer>
+  </article>
+);
 
-      <div className="card-actions">
-        {(actionButtonsConfig[status] || []).map(renderButton)}
-      </div>
-    </article>
-  );
-};
+const useDebounced = (value, delay) => {
+  const [debounced, setDebounced] = useState(value);
 
-const useQuery = () => {
-  const [params, setParams] = useState({
-    page: 1,
-    limit: 10,
-    status: "",
-    name: "",
-  });
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
 
-  const queryString = useMemo(() => {
-    const q = new URLSearchParams();
-    q.set("page", String(params.page));
-    q.set("limit", String(params.limit));
-    if (params.status) q.set("status", params.status);
-    if (params.name) q.set("name", params.name);
-    return q.toString();
-  }, [params]);
-
-  return { params, setParams, queryString };
+  return debounced;
 };
 
 const OrdersPage = () => {
-  const navigate = useNavigate();
-  const { params, setParams, queryString } = useQuery();
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [state, setState] = useState({ loading: true, error: "", orders: [], pagination: null });
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const { download, busyId } = useInvoiceDownload();
 
-  const [orders, setOrders] = useState([]);
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    totalPages: 1,
-    totalOrders: 0,
-    hasNextPage: false,
-    hasPrevPage: false,
-  });
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
-
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    setErr("");
-
-    try {
-      const isSearch = params.name.trim().length >= 2;
-      const url = isSearch
-        ? `${API_ENDPOINTS.SEARCH_ORDERS}?${queryString}`
-        : `${API_ENDPOINTS.MY_ORDERS}?${queryString}`;
-
-      const res = await fetch(url, {
-        method: "GET",
-        credentials: "include",
-        headers: { Accept: "application/json" },
-      });
-
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(text || `Failed to load orders (${res.status})`);
-      }
-
-      const data = await res.json();
-      const list = Array.isArray(data.orders) ? data.orders : [];
-
-      setOrders(list);
-      setPagination(
-        data.pagination || {
-          currentPage: 1,
-          totalPages: 1,
-          totalOrders: list.length,
-          hasNextPage: false,
-          hasPrevPage: false,
-        }
-      );
-    } catch (e) {
-      setErr(e.message || "Failed to load orders");
-      setOrders([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [params.name, queryString]);
+  const debouncedSearch = useDebounced(searchInput.trim(), SEARCH_DELAY);
+  const searchTerm = debouncedSearch.length >= 2 ? debouncedSearch : "";
+  const searchTooShort = searchInput.trim().length === 1;
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    let active = true;
 
-  const onCancel = async (order) => {
-    const status = order?.orderStatus || order?.status;
-
-    if (!canCancel(status)) {
-      alert("This order cannot be cancelled at its current status.");
-      return;
-    }
-
-    const reason = window.prompt("Provide a cancellation reason (optional):");
-    if (reason === null) return;
-
-    const confirmed = window.confirm("Are you sure you want to cancel this order?");
-    if (!confirmed) return;
-
-    try {
-      const res = await fetch(API_ENDPOINTS.CANCEL_ORDER(order._id), {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ reason }),
-      });
-
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(text || `Cancel failed (${res.status})`);
+    const run = async () => {
+      setState((prev) => ({ ...prev, loading: true, error: "" }));
+      const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+      let path;
+      if (searchTerm) {
+        params.set("name", searchTerm);
+        path = `/orders/search?${params}`;
+      } else {
+        if (status) params.set("status", status);
+        path = `/orders/my-orders?${params}`;
       }
 
-      await fetchOrders();
-      alert("Order cancelled successfully");
-    } catch (e) {
-      alert(e.message || "Cancel failed");
-    }
+      try {
+        const data = await apiRequest(path);
+        if (!active) return;
+        const nextOrders = data.orders || [];
+        const nextPagination = data.pagination || null;
+        if (nextOrders.length === 0 && page > 1) {
+          setPage(Math.max(1, nextPagination?.totalPages || 1));
+          return;
+        }
+        setState({ loading: false, error: "", orders: nextOrders, pagination: nextPagination });
+      } catch (err) {
+        if (active) {
+          setState({ loading: false, error: err.message || "Could not load your orders.", orders: [], pagination: null });
+        }
+      }
+    };
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [status, page, searchTerm, reloadKey]);
+
+  const selectStatus = (value) => {
+    setStatus(value);
+    setSearchInput("");
+    setPage(1);
   };
 
-  const onView = (order) => {
-    navigate(`/orders/${order._id}`);
-  };
-
-  const onTrack = (order) => {
-    const trackingNumber = order?.trackingNumber;
-    if (trackingNumber) {
-      window.open(
-        `https://track.aftership.com/${encodeURIComponent(trackingNumber)}`,
-        "_blank",
-        "noopener,noreferrer"
-      );
-    } else {
-      alert("Tracking number not available yet.");
-    }
-  };
-
-  const onInvoice = (order) => {
-    window.open(API_ENDPOINTS.INVOICE(order._id), "_blank", "noopener,noreferrer");
-  };
-
-  const handleSearchChange = (e) => {
-    setParams((prev) => ({
-      ...prev,
-      name: e.target.value,
-      page: 1,
-    }));
-  };
-
-  const handleStatusFilter = (e) => {
-    setParams((prev) => ({
-      ...prev,
-      status: e.target.value,
-      page: 1,
-    }));
+  const changeSearch = (event) => {
+    const value = event.target.value;
+    setSearchInput(value);
+    setStatus("");
+    setPage(1);
   };
 
   const changePage = (next) => {
-    setParams((prev) => ({
-      ...prev,
-      page: Math.max(1, prev.page + next),
-    }));
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleCancelled = () => {
+    setCancelTarget(null);
+    setReloadKey((key) => key + 1);
+  };
+
+  const { loading, error, orders, pagination } = state;
+  const activeLabel = TABS.find((tab) => tab.value === status)?.label.toLowerCase();
+
   return (
-    <div className="page-background">
-      <header className="page-header">
-        <div className="container header-flex">
-          <h1>Your Orders</h1>
-
-          <div className="filters">
-            <input
-              type="text"
-              className="input"
-              placeholder="Search by product name (min 2 chars)"
-              value={params.name}
-              onChange={handleSearchChange}
-            />
-
-            <select
-              className="select"
-              value={params.status}
-              onChange={handleStatusFilter}
-            >
-              <option value="">All statuses</option>
-              <option value="pending">Pending</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="processing">Processing</option>
-              <option value="shipped">Shipped</option>
-              <option value="in transit">In Transit</option>
-              <option value="delivered">Delivered</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
+    <main className="page">
+      <div className="container container-narrow">
+        <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "My orders" }]} />
+        <div className="page-header">
+          <div>
+            <h1>My orders</h1>
+            <p>Track, review and manage everything you have ordered.</p>
           </div>
         </div>
-      </header>
 
-      <main className="container page-content">
-        {loading && <div className="loading">Loading orders…</div>}
-        {err && !loading && <div className="error">{err}</div>}
-
-        {!loading && !err && orders.length === 0 && (
-          <div className="empty-state">No orders found.</div>
-        )}
-
-        {!loading &&
-          !err &&
-          orders.map((order) => (
-            <OrderCard
-              key={order._id || order.id}
-              order={order}
-              onCancel={onCancel}
-              onView={onView}
-              onTrack={onTrack}
-              onInvoice={onInvoice}
-            />
-          ))}
-
-        {pagination.totalPages > 1 && (
-          <div className="pagination">
-            <button
-              className="btn"
-              disabled={!pagination.hasPrevPage}
-              onClick={() => changePage(-1)}
-            >
-              Prev
-            </button>
-
-            <span className="page-info">
-              Page {pagination.currentPage || 1} of {pagination.totalPages || 1}
-            </span>
-
-            <button
-              className="btn"
-              disabled={!pagination.hasNextPage}
-              onClick={() => changePage(1)}
-            >
-              Next
-            </button>
+        <div className="ord-toolbar">
+          <div className="tabs" role="group" aria-label="Filter orders by status">
+            {TABS.map((tab) => (
+              <button
+                key={tab.value || "all"}
+                type="button"
+                aria-pressed={!searchTerm && status === tab.value}
+                className={`tab ${!searchTerm && status === tab.value ? "is-active" : ""}`}
+                onClick={() => selectStatus(tab.value)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
+          <div className="field ord-search">
+            <label className="label sr-only" htmlFor="ord-search-input">
+              Search orders by product name
+            </label>
+            <div className="ord-search-box">
+              <i className="fas fa-magnifying-glass" aria-hidden="true" />
+              <input
+                id="ord-search-input"
+                type="search"
+                className="input"
+                placeholder="Search by product name"
+                value={searchInput}
+                onChange={changeSearch}
+                autoComplete="off"
+              />
+            </div>
+            {searchTooShort && <span className="field-help">Type at least 2 characters to search.</span>}
+          </div>
+        </div>
+
+        <div className="ord-results" aria-live="polite">
+          {loading && <OrdersSkeleton />}
+
+          {!loading && error && (
+            <div className="alert alert-error" role="alert">
+              <span className="grow">{error}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey((k) => k + 1)}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && orders.length === 0 && (
+            <EmptyState
+              icon="fa-box-open"
+              title={
+                searchTerm
+                  ? `No orders found for "${searchTerm}"`
+                  : status
+                    ? `No ${activeLabel} orders`
+                    : "You have not placed any orders yet"
+              }
+              message={
+                searchTerm || status
+                  ? "Try a different search or filter."
+                  : "When you place an order it will show up here."
+              }
+              actionLabel={searchTerm || status ? undefined : "Start shopping"}
+              actionTo={searchTerm || status ? undefined : "/search"}
+            />
+          )}
+
+          {!loading && !error && orders.length > 0 && (
+            <div className="stack">
+              {orders.map((order) => (
+                <OrderCard
+                  key={order._id}
+                  order={order}
+                  invoiceBusy={busyId === order._id}
+                  onInvoice={download}
+                  onCancel={setCancelTarget}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {!loading && !error && pagination && (
+          <Pagination page={pagination.currentPage} totalPages={pagination.totalPages} onChange={changePage} />
         )}
-      </main>
-    </div>
+      </div>
+
+      <CancelOrderModal key={cancelTarget?._id} order={cancelTarget} onClose={() => setCancelTarget(null)} onCancelled={handleCancelled} />
+    </main>
   );
 };
 

@@ -1,390 +1,372 @@
-import React, { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { useAuth } from '../../context/AuthContext';
-import { useCart } from '../../context/CartContext';
-import '../../styles/cart.css';
-import EcoToast from '../../components/EcoToast';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import { useCart } from "../../context/CartContext.jsx";
+import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
+import EmptyState from "../../components/ui/EmptyState.jsx";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.jsx";
+import EcoCartSummary from "../../components/EcoCartSummary.jsx";
+import { CostSummary, LineImage } from "./OrderParts.jsx";
+import { formatMoney, productImage } from "./orderUtils.js";
+import "../../styles/orders.css";
 
-function EcoCartSummary({ cartItems =[]}) {
-  const totalEcoScore = cartItems.reduce((sum, item) => {
-    return sum + (item.product?.ecoScore || 0) * item.quantity;
-  }, 0);
+const BLOCKING = ["PRODUCT_REMOVED", "OUT_OF_STOCK", "INSUFFICIENT_STOCK"];
+const REMOVABLE = ["PRODUCT_REMOVED", "OUT_OF_STOCK"];
 
-  const totalCo2 = cartItems.reduce((sum, item) => {
-    return sum + (item.product?.co2SavedKg || 0) * item.quantity;
-  }, 0);
-
-  const ecoItemsCount = cartItems.filter(i => i.product?.ecoScore > 0).length;
-
-  if (ecoItemsCount === 0) return null;
-
-  return (
-    <div className="eco-summary">
-      <div className="eco-summary__header">
-        <span>🌱</span>
-        <span>Your Eco Impact</span>
-      </div>
-      <div className="eco-summary__stats">
-        <div className="eco-summary__stat">
-          <span className="eco-summary__value">+{totalEcoScore}</span>
-          <span className="eco-summary__label">Eco Points</span>
-        </div>
-        <div className="eco-summary__divider" />
-        <div className="eco-summary__stat">
-          <span className="eco-summary__value">{totalCo2.toFixed(2)}kg</span>
-          <span className="eco-summary__label">CO₂ Saved</span>
-        </div>
-        <div className="eco-summary__divider" />
-        <div className="eco-summary__stat">
-          <span className="eco-summary__value">{ecoItemsCount}</span>
-          <span className="eco-summary__label">Eco Items</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const CartItem = ({ item, onQuantityChange, onRemove, loading }) => {
-  const renderValidationMessage = () => {
-    switch (item.validationStatus) {
-      case 'PRICE_CHANGED':
-        return (
-          <p className="validation-warning">
-            Price changed from ₹{item.priceAtAddition.toFixed(2)} to ₹
-            {item.productDetails.currentPrice.toFixed(2)}
-          </p>
-        );
-      case 'INSUFFICIENT_STOCK':
-        return (
-          <p className="validation-error">
-            Only {item.productDetails.currentStock} left in stock. Please adjust quantity.
-          </p>
-        );
-      case 'OUT_OF_STOCK':
-        return (
-          <p className="validation-error">
-            This item is now out of stock and will be removed at checkout.
-          </p>
-        );
-      case 'PRODUCT_REMOVED':
-        return (
-          <p className="validation-error">
-            This product is no longer available.
-          </p>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const productId = item.product?._id || item.product;
-  const productName = item.productDetails?.productname || 'Product name unavailable';
-  const productPrice = item.productDetails?.currentPrice || item.priceAtAddition || 0;
-  const imageUrl =
-    item.productDetails?.images?.[0]?.url ||
-    'https://placehold.co/300x300?text=No+Image';
-  const maxStock = item.productDetails?.currentStock || 999;
-
-  return (
-    <div className="cart-item-card">
-      <div className="cart-item-image">
-        <Link to={`/products/${productId}`} className="product-link">
-          <img src={imageUrl} alt={productName} />
-        </Link>
-      </div>
-
-      <div className="cart-item-details">
-        <div>
-          <Link to={`/products/${productId}`} className="product-link">
-            <h3>{productName}</h3>
-          </Link>
-
-          <p>Price: ₹{productPrice.toFixed(2)}</p>
-          <div className="validation-message">{renderValidationMessage()}</div>
-        </div>
-
-        <div className="cart-item-actions">
-          <div className="quantity-selector">
-            <div className="controls">
-              <button
-                type="button"
-                onClick={() => onQuantityChange(productId, item.quantity - 1)}
-                disabled={loading || item.quantity <= 1}
-                aria-label={`Decrease quantity of ${productName}`}
-              >
-                -
-              </button>
-
-              <span className="value">{item.quantity}</span>
-
-              <button
-                type="button"
-                onClick={() => onQuantityChange(productId, item.quantity + 1)}
-                disabled={loading || item.quantity >= maxStock}
-                aria-label={`Increase quantity of ${productName}`}
-              >
-                +
-              </button>
-            </div>
-          </div>
-
-          <div className="cart-item-price-section">
-            <span className="cart-item-price">
-              ₹{(productPrice * item.quantity).toFixed(2)}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => onRemove(productId)}
-              className="remove-item-button"
-              disabled={loading}
-              aria-label={`Remove ${productName} from cart`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
+const CartSkeleton = () => (
+  <div className="layout-sidebar" aria-busy="true" aria-label="Loading your cart">
+    <div className="card cart-list">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="cart-item">
+          <div className="skeleton cart-skel-thumb" />
+          <div className="cart-item-info">
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line short" />
           </div>
         </div>
-      </div>
+      ))}
     </div>
-  );
+    <div className="card card-pad">
+      <div className="skeleton skeleton-line" />
+      <div className="skeleton skeleton-line" />
+      <div className="skeleton skeleton-line short" />
+    </div>
+  </div>
+);
+
+const ItemNotice = ({ item, busy, onFixQuantity, onAcceptPrice }) => {
+  const details = item.productDetails;
+
+  if (item.validationStatus === "PRODUCT_REMOVED") {
+    return <p className="cart-notice is-error">This product is no longer available.</p>;
+  }
+  if (item.validationStatus === "OUT_OF_STOCK") {
+    return <p className="cart-notice is-error">Out of stock right now. Remove it to continue.</p>;
+  }
+  if (item.validationStatus === "INSUFFICIENT_STOCK") {
+    return (
+      <p className="cart-notice is-error">
+        Only {details.currentStock} left in stock.{" "}
+        <button type="button" className="cart-link-btn" onClick={() => onFixQuantity(item)} disabled={busy}>
+          Reduce to {details.currentStock}
+        </button>
+      </p>
+    );
+  }
+  if (item.validationStatus === "PRICE_CHANGED") {
+    return (
+      <p className="cart-notice is-warn">
+        Price changed from {formatMoney(item.priceAtAddition)} to {formatMoney(details.currentPrice)}.{" "}
+        <button type="button" className="cart-link-btn" onClick={() => onAcceptPrice(item)} disabled={busy}>
+          Accept new price
+        </button>
+      </p>
+    );
+  }
+  return null;
 };
 
-const OrderSummary = ({ cart, onCheckout, disableCheckout }) => {
-  const subtotal = cart?.totalPrice || 0;
-  const ecoDiscount = 2.0;
-  const total = Math.max(0, subtotal - ecoDiscount);
+const CartItem = ({ item, busy, onQuantity, onRemove, onFixQuantity, onAcceptPrice }) => {
+  const details = item.productDetails;
+  const name = details?.productname || "Unavailable product";
+  const blocked = BLOCKING.includes(item.validationStatus);
+  const stock = details?.currentStock ?? 0;
+  const canIncrease = !blocked && item.quantity < stock;
 
   return (
-    <aside className="order-summary-card">
-      <h2>Order Summary</h2>
-
-      <div className="summary-rows">
-        <div className="summary-row">
-          <span className="label">Subtotal</span>
-          <span className="value">₹{subtotal.toFixed(2)}</span>
-        </div>
-
-        <div className="summary-row">
-          <span className="label">Eco Discount</span>
-          <span className="value discount">-₹{ecoDiscount.toFixed(2)}</span>
-        </div>
-      </div>
-
-      <div className="summary-total summary-row">
-        <span className="label">Total</span>
-        <span className="value">₹{total.toFixed(2)}</span>
-      </div>
-
-      <button
-        type="button"
-        onClick={onCheckout}
-        disabled={disableCheckout}
-        className={`btn ${disableCheckout ? 'btn-disabled' : 'btn-primary'}`}
-      >
-        {disableCheckout ? 'Cannot Checkout' : 'Proceed to Checkout'}
-      </button>
-
-      {cart?.validationIssues > 0 && (
-        <p className="checkout-warning">
-          Please resolve {cart.validationIssues} issue(s) before checkout
-        </p>
+    <li className={`cart-item ${blocked ? "is-blocked" : ""}`}>
+      {details ? (
+        <Link to={`/products/${item.product}`} aria-label={name}>
+          <LineImage src={productImage(details)} alt={name} className="thumb thumb-lg" />
+        </Link>
+      ) : (
+        <LineImage src="" alt="" className="thumb thumb-lg" />
       )}
-    </aside>
+
+      <div className="cart-item-info">
+        {details ? (
+          <Link to={`/products/${item.product}`} className="cart-item-name">
+            {name}
+          </Link>
+        ) : (
+          <span className="cart-item-name">{name}</span>
+        )}
+        {details && <p className="muted text-sm">{formatMoney(details.currentPrice)} each</p>}
+        {details?.ecoScore > 0 && (
+          <span className="eco-badge">
+            <i className="fas fa-leaf" aria-hidden="true" /> Eco {details.ecoScore}
+          </span>
+        )}
+        <ItemNotice item={item} busy={busy} onFixQuantity={onFixQuantity} onAcceptPrice={onAcceptPrice} />
+      </div>
+
+      <div className="cart-item-qty">
+        {details && item.validationStatus !== "OUT_OF_STOCK" ? (
+          <div className="qty" role="group" aria-label={`Quantity for ${name}`}>
+            <button
+              type="button"
+              onClick={() => onQuantity(item, item.quantity - 1)}
+              disabled={busy || item.quantity <= 1}
+              aria-label={`Decrease quantity of ${name}`}
+            >
+              <i className="fas fa-minus" aria-hidden="true" />
+            </button>
+            <span aria-live="polite">{item.quantity}</span>
+            <button
+              type="button"
+              onClick={() => onQuantity(item, item.quantity + 1)}
+              disabled={busy || !canIncrease}
+              aria-label={`Increase quantity of ${name}`}
+            >
+              <i className="fas fa-plus" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <span className="muted text-sm">Qty {item.quantity}</span>
+        )}
+      </div>
+
+      <div className="cart-item-side">
+        <strong className="cart-item-total">{item.itemTotal > 0 ? formatMoney(item.itemTotal) : "-"}</strong>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm cart-remove"
+          onClick={() => onRemove(item)}
+          disabled={busy}
+          aria-label={`Remove ${name} from cart`}
+        >
+          <i className="far fa-trash-can" aria-hidden="true" /> Remove
+        </button>
+      </div>
+    </li>
   );
 };
 
 const Cart = () => {
-  const { isAuthenticated } = useAuth();
-  const {
-    cart,
-    loading,
-    error,
-    fetchCart,
-    updateItemQuantity,
-    removeItemFromCart,
-    clearCart,
-  } = useCart();
-
+  const { cart, error, fetchCart, removeItemFromCart, updateItemQuantity, clearCart } = useCart();
   const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  const load = useCallback(async () => {
+    await fetchCart();
+    setReady(true);
+  }, [fetchCart]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchCart();
-    }
-  }, [fetchCart, isAuthenticated]);
+    load();
+  }, [load]);
 
-  useEffect(() => {
-    if (!loading && isAuthenticated === false) {
-      toast.error('Please sign in to access your cart');
-      navigate('/login');
-    }
-  }, [isAuthenticated, loading, navigate]);
+  const items = useMemo(() => cart?.items || [], [cart]);
+  const subtotal = useMemo(() => items.reduce((sum, item) => sum + (item.itemTotal || 0), 0), [items]);
+  const unitCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const blockingItems = items.filter((item) => BLOCKING.includes(item.validationStatus));
+  const removableItems = items.filter((item) => REMOVABLE.includes(item.validationStatus));
+  const hasIssues = blockingItems.length > 0;
+  const anyBusy = busyId !== null || bulkBusy;
 
-  const handleQuantityChange = async (productId, newQuantity) => {
-    if (newQuantity < 1) return;
-
+  const runItemAction = async (item, action, successMessage) => {
+    setBusyId(item.product);
     try {
-      await updateItemQuantity(productId, newQuantity);
+      await action();
+      if (successMessage) toast.success(successMessage);
     } catch (err) {
-      toast.error(err.message || 'Failed to update quantity');
+      toast.error(err.message || "Something went wrong. Please try again.");
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleRemoveItem = async (productId) => {
-    try {
-      await removeItemFromCart(productId);
-      toast.success('Item removed from cart');
-    } catch (err) {
-      toast.error(err.message || 'Failed to remove item');
-    }
-  };
+  const changeQuantity = (item, quantity) =>
+    runItemAction(item, () => updateItemQuantity(item.product, quantity));
 
-  const handleClearCart = async () => {
-    if (window.confirm('Are you sure you want to clear your entire cart?')) {
-      try {
-        await clearCart();
-        toast.success('Cart cleared');
-      } catch (err) {
-        toast.error(err.message || 'Failed to clear cart');
+  const fixQuantity = (item) =>
+    runItemAction(item, () => updateItemQuantity(item.product, item.productDetails.currentStock), "Quantity adjusted");
+
+  const acceptPrice = (item) =>
+    runItemAction(item, () => updateItemQuantity(item.product, item.quantity), "Price updated");
+
+  const removeItem = (item) =>
+    runItemAction(item, () => removeItemFromCart(item.product), "Item removed");
+
+  const removeUnavailable = async () => {
+    setBulkBusy(true);
+    try {
+      for (const item of removableItems) {
+        await removeItemFromCart(item.product);
       }
+      toast.success("Unavailable items removed");
+    } catch (err) {
+      toast.error(err.message || "Could not remove all unavailable items.");
+    } finally {
+      setBulkBusy(false);
     }
   };
 
-  const handleCheckout = () => {
-    if (!cart?.items || cart.items.length === 0) {
-      toast.error('Your cart is empty');
-      return;
+  const confirmClearCart = async () => {
+    setClearing(true);
+    try {
+      await clearCart();
+      toast.success("Cart cleared");
+      setConfirmClear(false);
+    } catch (err) {
+      toast.error(err.message || "Could not clear your cart.");
+    } finally {
+      setClearing(false);
     }
-
-    if (cart.validationIssues > 0) {
-      toast.error('Please resolve cart issues before checkout');
-      return;
-    }
-
-    toast.success('Redirecting to checkout...');
-    navigate('/checkout');
   };
 
-  const hasStockIssues =
-    cart?.items?.some((item) =>
-      ['INSUFFICIENT_STOCK', 'OUT_OF_STOCK', 'PRODUCT_REMOVED'].includes(
-        item.validationStatus
-      )
-    ) || false;
+  const crumbs = [{ label: "Home", to: "/" }, { label: "Cart" }];
 
-  const disableCheckout =
-    !cart?.items || cart.items.length === 0 || hasStockIssues;
-
-  const renderContent = () => {
-    if (loading && (!cart?.items || cart.items.length === 0)) {
-      return <div className="loading-state">Loading your cart...</div>;
-    }
-
-    if (error) {
-      return (
-        <div className="error-state">
-          <p>Error: {error}</p>
-          <button type="button" onClick={() => fetchCart()} className="btn-primary">
-            Retry
-          </button>
-        </div>
-      );
-    }
-
-    if (!cart?.items || cart.items.length === 0) {
-      return (
-        <div className="empty-cart-state">
-          <h2>Your cart is empty</h2>
-          <p>Let&apos;s find something great for you!</p>
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="btn-primary"
-          >
-            Continue Shopping
-          </button>
-        </div>
-      );
-    }
-
+  if (!ready) {
     return (
-      <div className="cart-layout">
-        <div className="cart-items-list">
-          {cart.items.map((item) => (
-            <CartItem
-              key={item.product?._id || item.product}
-              item={item}
-              onQuantityChange={handleQuantityChange}
-              onRemove={handleRemoveItem}
-              loading={loading}
-            />
-          ))}
-
-          <button
-            type="button"
-            onClick={handleClearCart}
-            className="btn-secondary"
-            disabled={loading}
-          >
-            Clear Cart
-          </button>
+      <main className="page">
+        <div className="container">
+          <Breadcrumbs items={crumbs} />
+          <div className="page-header">
+            <h1>Your cart</h1>
+          </div>
+          <CartSkeleton />
         </div>
-
-        <OrderSummary
-          cart={cart}
-          onCheckout={handleCheckout}
-          disableCheckout={disableCheckout}
-        />
-      </div>
+      </main>
     );
-  };
+  }
+
+  if (items.length === 0) {
+    return (
+      <main className="page">
+        <div className="container">
+          <Breadcrumbs items={crumbs} />
+          <div className="page-header">
+            <h1>Your cart</h1>
+          </div>
+          {error ? (
+            <div className="alert alert-error cart-alert" role="alert">
+              <span className="grow">{error}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={load}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <EmptyState
+              icon="fa-cart-shopping"
+              title="Your cart is empty"
+              message="Browse the store and add items you like. They will show up here."
+              actionLabel="Start shopping"
+              actionTo="/search"
+            />
+          )}
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <div className="cart-page-body">
-
-      <main className="cart-container">
-        <div className="breadcrumbs">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="breadcrumb-link"
-          >
-            Home
-          </button>
-          <span>&gt;</span>
-          <span className="current-page">Cart</span>
-        </div>
-
-        <div className="page-title">
-          <div className="icon-wrapper">
-            <svg viewBox="0 0 24 24">
-              <path d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2.5 5M7 13l2.5 5m6-5v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6m8 0V9a2 2 0 00-2-2H9a2 2 0 00-2 2v4.01" />
-            </svg>
-          </div>
-
+    <main className="page">
+      <div className="container">
+        <Breadcrumbs items={crumbs} />
+        <div className="page-header">
           <div>
-            <h1>Shopping Cart</h1>
-            <p>{cart?.items?.length || 0} items in your cart</p>
+            <h1>Your cart</h1>
+            <p>
+              {unitCount} {unitCount === 1 ? "item" : "items"} in your cart
+            </p>
+          </div>
+          <div className="page-header-actions">
+            <Link to="/search" className="btn btn-secondary">
+              Continue shopping
+            </Link>
+            <button
+              type="button"
+              className="btn btn-danger-outline"
+              onClick={() => setConfirmClear(true)}
+              disabled={anyBusy}
+            >
+              <i className="far fa-trash-can" aria-hidden="true" /> Clear cart
+            </button>
           </div>
         </div>
 
-        {renderContent()}
-      </main>
-    </div>
+        {error && (
+          <div className="alert alert-error cart-alert" role="alert">
+            {error}
+          </div>
+        )}
+
+        {hasIssues && (
+          <div className="alert alert-warning cart-alert" role="alert">
+            <i className="fas fa-triangle-exclamation" aria-hidden="true" />
+            <div className="grow">
+              <strong>Some items need your attention.</strong>
+              <p>Fix the highlighted items before you can check out.</p>
+            </div>
+            {removableItems.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={removeUnavailable}
+                disabled={anyBusy}
+              >
+                {bulkBusy ? "Removing" : "Remove unavailable items"}
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="layout-sidebar">
+          <ul className="card cart-list" aria-label="Cart items">
+            {items.map((item) => (
+              <CartItem
+                key={item.product}
+                item={item}
+                busy={anyBusy}
+                onQuantity={changeQuantity}
+                onRemove={removeItem}
+                onFixQuantity={fixQuantity}
+                onAcceptPrice={acceptPrice}
+              />
+            ))}
+          </ul>
+
+          <aside className="stack sticky" aria-label="Order summary">
+            <div className="card card-pad">
+              <h2 className="card-title">Order summary</h2>
+              <CostSummary subtotal={subtotal} itemCount={unitCount}>
+                {hasIssues ? (
+                  <button type="button" className="btn btn-primary btn-lg btn-block" disabled>
+                    Resolve cart issues to continue
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-lg btn-block"
+                    onClick={() => navigate("/checkout")}
+                    disabled={anyBusy}
+                  >
+                    Proceed to checkout
+                  </button>
+                )}
+              </CostSummary>
+            </div>
+            <EcoCartSummary items={items} />
+          </aside>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear your cart?"
+        message="All items will be removed from your cart."
+        confirmLabel="Clear cart"
+        danger
+        loading={clearing}
+        onConfirm={confirmClearCart}
+        onCancel={() => setConfirmClear(false)}
+      />
+    </main>
   );
 };
 

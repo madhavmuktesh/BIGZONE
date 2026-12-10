@@ -1,47 +1,42 @@
+import "../styles/orders.css";
+
+const ecoScoreOf = (item) => item.productDetails?.ecoScore || 0;
+
 export default function EcoCartSummary({ items = [] }) {
-  const safeItems = Array.isArray(items) ? items : [];
+  const ecoItems = (Array.isArray(items) ? items : []).filter((item) => ecoScoreOf(item) > 0);
 
-  const totalEcoScore = safeItems.reduce((sum, item) => {
-    return sum + (item.product?.ecoScore || 0) * (item.quantity || 0);
-  }, 0);
+  if (ecoItems.length === 0) return null;
 
-  const totalCo2 = safeItems.reduce((sum, item) => {
-    return sum + (item.product?.co2SavedKg || 0) * (item.quantity || 0);
-  }, 0);
-
-  const ecoItemsCount = safeItems.filter(
-    (item) => (item.product?.ecoScore || 0) > 0
-  ).length;
-
-  if (ecoItemsCount === 0) return null;
+  const totalUnits = ecoItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  const averageScore = totalUnits
+    ? Math.round(ecoItems.reduce((sum, item) => sum + ecoScoreOf(item) * (item.quantity || 0), 0) / totalUnits)
+    : 0;
+  const totalCo2 = ecoItems.reduce(
+    (sum, item) => sum + (item.productDetails?.co2SavedKg || 0) * (item.quantity || 0),
+    0
+  );
 
   return (
-    <div className="eco-summary">
-      <div className="eco-summary__header">
-        <span>🌱</span>
-        <span>Your Eco Impact</span>
-      </div>
-
-      <div className="eco-summary__stats">
-        <div className="eco-summary__stat">
-          <span className="eco-summary__value">+{totalEcoScore}</span>
-          <span className="eco-summary__label">Eco Points</span>
+    <section className="cart-eco" aria-label="Eco impact">
+      <h3 className="cart-eco-title">
+        <i className="fas fa-leaf" aria-hidden="true" /> Your eco impact
+      </h3>
+      <dl className="cart-eco-stats">
+        <div>
+          <dt>Avg eco score</dt>
+          <dd>{averageScore}/100</dd>
         </div>
-
-        <div className="eco-summary__divider" />
-
-        <div className="eco-summary__stat">
-          <span className="eco-summary__value">{totalCo2.toFixed(2)}kg</span>
-          <span className="eco-summary__label">CO₂ Saved</span>
+        <div>
+          <dt>Eco items</dt>
+          <dd>{ecoItems.length}</dd>
         </div>
-
-        <div className="eco-summary__divider" />
-
-        <div className="eco-summary__stat">
-          <span className="eco-summary__value">{ecoItemsCount}</span>
-          <span className="eco-summary__label">Eco Items</span>
-        </div>
-      </div>
-    </div>
+        {totalCo2 > 0 && (
+          <div>
+            <dt>CO₂ saved</dt>
+            <dd>{totalCo2.toFixed(2)} kg</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
