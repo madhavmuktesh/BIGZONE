@@ -9,6 +9,7 @@ fs.mkdirSync(uploadsDir, { recursive: true });
 const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_FILES = 10;
+const MAX_BULK_FILES = 100;
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadsDir),
@@ -64,5 +65,11 @@ export const handleMulterError = (error, _req, res, next) => {
 
   next(error);
 };
+
+export const bulkUpload = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: MAX_FILE_SIZE, files: MAX_BULK_FILES },
+});
 
 export default upload;

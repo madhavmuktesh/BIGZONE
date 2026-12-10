@@ -433,8 +433,16 @@ export const markReviewHelpful = asyncHandler(async (req, res) => {
   return res.status(200).json({ success: true, helpfulCount: review.helpfulCount });
 });
 
+const SEARCH_SORTS = {
+  newest: { createdAt: -1 },
+  price_asc: { productprice: 1 },
+  price_desc: { productprice: -1 },
+  eco: { ecoScore: -1, createdAt: -1 },
+  rating: { "reviewStats.averageRating": -1, "reviewStats.totalReviews": -1 },
+};
+
 export const searchProducts = asyncHandler(async (req, res) => {
-  const { query = "", category = "", page, limit } = req.query;
+  const { query = "", category = "", page, limit, sort, minPrice, maxPrice, inStock } = req.query;
   const { pageNumber, pageSize, skip } = getPagination(page, limit, { defaultLimit: 20 });
 
   const filter = {};
@@ -442,6 +450,16 @@ export const searchProducts = asyncHandler(async (req, res) => {
   const trimmedQuery = String(query).trim();
 
   if (trimmedCategory) filter.category = new RegExp(`^${escapeRegex(trimmedCategory)}$`, "i");
+
+  const min = toFiniteNumber(minPrice);
+  const max = toFiniteNumber(maxPrice);
+  if (Number.isFinite(min) || Number.isFinite(max)) {
+    filter.productprice = {};
+    if (Number.isFinite(min)) filter.productprice.$gte = min;
+    if (Number.isFinite(max)) filter.productprice.$lte = max;
+  }
+
+  if (inStock === "true") filter["stock.quantity"] = { $gt: 0 };
 
   if (trimmedQuery) {
     const pattern = new RegExp(escapeRegex(trimmedQuery), "i");
@@ -460,7 +478,7 @@ export const searchProducts = asyncHandler(async (req, res) => {
     Product.find(filter)
       .select("-productreviews")
       .populate("createdBy", SELLER_FIELDS)
-      .sort({ createdAt: -1 })
+      .sort(SEARCH_SORTS[sort] || SEARCH_SORTS.newest)
       .skip(skip)
       .limit(pageSize),
     Product.countDocuments(filter),

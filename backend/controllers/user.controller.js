@@ -16,7 +16,6 @@ const baseCookieOptions = {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^\d{10}$/;
-const PINCODE_REGEX = /^\d{6}$/;
 
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 
@@ -157,86 +156,6 @@ export const updateProfilePhoto = asyncHandler(async (req, res) => {
     message: "Profile photo updated successfully.",
     profilePhoto: user.profilePhoto,
   });
-});
-
-const validateAddressFields = ({ mobileNumber, pincode }) => {
-  if (mobileNumber !== undefined && !PHONE_REGEX.test(mobileNumber)) {
-    return "Please provide a valid 10-digit mobile number.";
-  }
-  if (pincode !== undefined && !PINCODE_REGEX.test(pincode)) {
-    return "Please provide a valid 6-digit pincode.";
-  }
-  return null;
-};
-
-export const addAddress = asyncHandler(async (req, res) => {
-  const { name, mobileNumber, landmark, city, pincode, state } = req.body;
-
-  if (![name, mobileNumber, landmark, city, pincode].every((value) => value?.trim())) {
-    return fail(res, 400, "All address fields are required.");
-  }
-
-  const fieldError = validateAddressFields({ mobileNumber, pincode });
-  if (fieldError) return fail(res, 400, fieldError);
-
-  const user = await User.findById(req.id);
-  if (!user) return fail(res, 404, "User not found.");
-  if (user.profile.address.length >= 5) return fail(res, 400, "Maximum 5 addresses allowed.");
-
-  user.profile.address.push({
-    name: name.trim(),
-    mobileNumber,
-    landmark: landmark.trim(),
-    city: city.trim(),
-    pincode,
-    state: state?.trim(),
-  });
-  await user.save();
-
-  return res
-    .status(200)
-    .json({ success: true, message: "Address added successfully.", addresses: user.profile.address });
-});
-
-export const updateAddress = asyncHandler(async (req, res) => {
-  const { name, mobileNumber, landmark, city, pincode, state } = req.body;
-
-  const fieldError = validateAddressFields({ mobileNumber, pincode });
-  if (fieldError) return fail(res, 400, fieldError);
-
-  const user = await User.findById(req.id);
-  if (!user) return fail(res, 404, "User not found.");
-
-  const address = user.profile.address.id(req.params.addressId);
-  if (!address) return fail(res, 404, "Address not found.");
-
-  if (name !== undefined) address.name = name.trim();
-  if (mobileNumber !== undefined) address.mobileNumber = mobileNumber;
-  if (landmark !== undefined) address.landmark = landmark.trim();
-  if (city !== undefined) address.city = city.trim();
-  if (pincode !== undefined) address.pincode = pincode;
-  if (state !== undefined) address.state = state?.trim();
-
-  await user.save();
-
-  return res
-    .status(200)
-    .json({ success: true, message: "Address updated successfully.", addresses: user.profile.address });
-});
-
-export const deleteAddress = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.id);
-  if (!user) return fail(res, 404, "User not found.");
-
-  const address = user.profile.address.id(req.params.addressId);
-  if (!address) return fail(res, 404, "Address not found.");
-
-  address.deleteOne();
-  await user.save();
-
-  return res
-    .status(200)
-    .json({ success: true, message: "Address deleted successfully.", addresses: user.profile.address });
 });
 
 export const forgotPassword = asyncHandler(async (req, res) => {

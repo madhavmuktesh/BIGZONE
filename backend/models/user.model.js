@@ -3,19 +3,6 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
-const addressSchema = new mongoose.Schema({
-  name: { type: String, required: [true, "Address name is required."] },
-  mobileNumber: { type: String, required: [true, "Address mobile number is required."] },
-  landmark: { type: String, required: [true, "Address landmark is required."] },
-  city: { type: String, required: [true, "Address city is required."] },
-  pincode: {
-    type: String,
-    required: [true, "Address pincode is required."],
-    match: [/^\d{6}$/, "Please fill a valid 6-digit pincode."],
-  },
-  state: { type: String },
-});
-
 const userSchema = new mongoose.Schema(
   {
     fullname: { type: String, required: [true, "Full name is required."], trim: true },
@@ -46,11 +33,6 @@ const userSchema = new mongoose.Schema(
     isVerified: { type: Boolean, default: false },
     profile: {
       bio: { type: String, maxlength: 200 },
-      address: {
-        type: [addressSchema],
-        default: [],
-        validate: [(val) => val.length <= 5, "Maximum 5 addresses allowed"],
-      },
     },
     ecoStats: {
       totalEcoScore: { type: Number, default: 0, min: 0 },
@@ -63,10 +45,6 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
-userSchema.virtual("addressCount").get(function () {
-  return this.profile?.address?.length || 0;
-});
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;

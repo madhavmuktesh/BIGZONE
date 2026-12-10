@@ -18,7 +18,7 @@ import {
 } from "../controllers/product.controller.js";
 
 import { isAuthenticated } from "../middlewares/isAuthenticated.js";
-import upload, { cleanupFiles, handleMulterError } from "../middlewares/multer.js";
+import upload, { bulkUpload, cleanupFiles, handleMulterError } from "../middlewares/multer.js";
 import {
   validateReviewInput,
   validateProductInput,
@@ -48,7 +48,7 @@ router.post(
 router.post(
   "/bulk-create",
   isAuthenticated,
-  upload.any(),
+  bulkUpload.any(),
   handleMulterError,
   cleanupFiles,
   createMultipleProducts

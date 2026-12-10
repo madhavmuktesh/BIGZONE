@@ -6,9 +6,6 @@ import {
   getProfile,
   updateProfile,
   updateProfilePhoto,
-  addAddress,
-  updateAddress,
-  deleteAddress,
   forgotPassword,
   resetPassword,
   changePassword,
@@ -18,7 +15,6 @@ import {
 import { isAuthenticated, requireRole } from "../middlewares/isAuthenticated.js";
 import upload, { cleanupFiles, handleMulterError } from "../middlewares/multer.js";
 import { authLimiter } from "../middlewares/rateLimiter.js";
-import { validateIdParam } from "../middlewares/validation.js";
 
 const router = express.Router();
 
@@ -44,9 +40,6 @@ router.put(
 router.post("/change-password", changePassword);
 router.delete("/account", deleteAccount);
 
-router.post("/address", addAddress);
-router.put("/address/:addressId", validateIdParam("addressId"), updateAddress);
-router.delete("/address/:addressId", validateIdParam("addressId"), deleteAddress);
 
 router.get("/", requireRole("admin"), getAllUsers);
 

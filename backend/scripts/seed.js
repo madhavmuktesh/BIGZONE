@@ -122,6 +122,33 @@ const REVIEW_SNIPPETS = {
   ],
 };
 
+const CATEGORY_PHOTOS = {
+  Smartphones: ["1511707171634-5f897ff02aa9"],
+  Electronics: ["1498049794561-7780e7231661"],
+  Clothing: ["1525507119028-ed4c629a60a3"],
+  Books: ["1524578271613-d550eacf6090"],
+  "Home & Kitchen": ["1556909114-f6e7ad7d3136", "1556911220-bff31c812dba", "1584622650111-993a426fbf0a"],
+  Beauty: ["1596462502278-27bfdc403348"],
+  Sports: ["1517649763962-0c623066013b"],
+  Toys: ["1566576912321-d58ddd7a6088"],
+  Automotive: ["1605810230434-7631ac76ec81"],
+  Health: ["1505751172876-fa1923c5c528"],
+  Jewelry: ["1515562141207-7a88fb7ce338"],
+  Others: ["1472851294608-062f824d29cc"],
+};
+
+const productImages = (category, count) => {
+  const photos = CATEGORY_PHOTOS[category] || CATEGORY_PHOTOS.Others;
+  return Array.from({ length: count }, (_, i) => {
+    const photo = photos[i % photos.length];
+    const focus = `fp-x=${(0.3 + random() * 0.4).toFixed(2)}&fp-y=${(0.3 + random() * 0.4).toFixed(2)}&fp-z=${(1 + random() * 0.8).toFixed(2)}`;
+    return {
+      url: `https://images.unsplash.com/photo-${photo}?w=900&h=900&fit=crop&crop=focalpoint&${focus}&q=80`,
+      public_id: `demo/${photo}-${nanoid(6)}`,
+    };
+  });
+};
+
 const STATUS_WEIGHTS = [
   ["delivered", 45],
   ["shipped", 14],
@@ -216,7 +243,6 @@ const createAddresses = async (buyers) => {
 
   for (const buyer of buyers) {
     const count = int(1, 2);
-    const embedded = [];
 
     for (let i = 0; i < count; i++) {
       const place = pick(LOCATIONS);
@@ -234,17 +260,8 @@ const createAddresses = async (buyers) => {
         state: place.state,
         makeDefault: i === 0,
       });
-      embedded.push({
-        name: buyer.fullname,
-        mobileNumber: mobile,
-        landmark: `Near ${pick(["City Mall", "Metro Station", "Central Park", "Temple Road"])}`,
-        city: place.city,
-        pincode: place.pincode,
-        state: place.state,
-      });
     }
 
-    buyer.profile.address = embedded;
     buyer.profile.bio = pick([
       "Trying to make every purchase count for the planet.",
       "Minimalist, plant parent and weekend cyclist.",
@@ -265,7 +282,6 @@ const createProducts = async (sellers) => {
     const productprice = Math.max(price[0], Math.round(int(price[0], price[1]) / 10) * 10 - 1);
     const hasDiscount = chance(0.55);
     const ecoScore = int(eco[0], eco[1]);
-    const imageSeed = nanoid(8);
     const imageCount = int(2, 4);
 
     docs.push({
@@ -275,10 +291,7 @@ const createProducts = async (sellers) => {
       productprice,
       originalPrice: hasDiscount ? Math.round((productprice * (1 + int(8, 35) / 100)) / 10) * 10 - 1 : undefined,
       productdescription: description,
-      images: Array.from({ length: imageCount }, (_, i) => ({
-        url: `https://picsum.photos/seed/${imageSeed}-${i}/800/800`,
-        public_id: `demo/${imageSeed}-${i}`,
-      })),
+      images: productImages(category, imageCount),
       specifications: {
         brand,
         color: pick(["Natural", "Forest Green", "Charcoal", "Sand", "Ocean Blue", "Terracotta"]),

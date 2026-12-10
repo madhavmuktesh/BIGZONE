@@ -56,7 +56,7 @@ export const getCart = asyncHandler(async (req, res) => {
   }
 
   const products = await Product.find({ _id: { $in: cart.items.map((item) => item.product) } })
-    .select("productname images productprice stock ecoScore")
+    .select("productname images productprice stock ecoScore co2SavedKg")
     .lean();
   const productMap = new Map(products.map((p) => [p._id.toString(), p]));
 
@@ -99,6 +99,7 @@ export const getCart = asyncHandler(async (req, res) => {
             currentPrice: product.productprice,
             currentStock: product.stock?.quantity ?? 0,
             ecoScore: product.ecoScore,
+            co2SavedKg: product.co2SavedKg,
           }
         : null,
       validationStatus,

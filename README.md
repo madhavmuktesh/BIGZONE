@@ -75,9 +75,7 @@
 |-----------|----------|
 | React 19 + Vite 7 | UI framework & build tool |
 | React Router DOM v7 | Client-side routing |
-| TanStack React Query | Server state & data fetching |
-| React Hook Form + Zod | Form validation |
-| Lucide React | Icon library |
+| Font Awesome 6 | Icons |
 | React Hot Toast | Notifications |
 | Context API | Auth & Cart global state |
 
@@ -99,12 +97,17 @@ BIGZONE/
 │   └── server.js                  # app entry point
 └── frontend1/
     └── src/
-        ├── components/            # header, cards, carousel, footer, dashboard
+        ├── styles/                # design-system.css (tokens + primitives), site.css, per-area CSS
+        ├── components/
+        │   ├── layout/            # Header, Footer
+        │   ├── ui/                # Stars, Price, Modal, Pagination, EmptyState, ...
+        │   ├── product/ seller/   # product detail and seller dashboard parts
+        │   └── ProductCard.jsx, ProductGrid.jsx
         ├── context/               # Auth and Cart providers
-        ├── pages/                 # home, ecozone, orders, user, seller, search
-        ├── services/api.js        # API helpers
-        ├── utils/                 # INR formatter, star rating
-        ├── config.js              # API base URL
+        ├── hooks/                 # useAddToCart
+        ├── pages/                 # home, search, ecozone, orders, user, seller
+        ├── services/api.js        # apiRequest + auth/cart helpers
+        ├── constants.js, config.js, utils/format.js
         └── App.jsx                # routes and providers
 ```
 
@@ -126,7 +129,6 @@ All routes are prefixed with `/api/v1`. Authentication uses an HTTP-only `token`
 | PUT | `/profile` | Update name, phone, bio | Protected |
 | PUT | `/profile-photo` | Upload profile photo | Protected |
 | POST | `/change-password` | Change password | Protected |
-| POST / PUT / DELETE | `/address`, `/address/:addressId` | Profile addresses | Protected |
 | DELETE | `/account` | Delete own account | Protected |
 | GET | `/` | List users | Admin |
 
@@ -134,7 +136,7 @@ All routes are prefixed with `/api/v1`. Authentication uses an HTTP-only `token`
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
 | GET | `/` | Paginated product list | Public |
-| GET | `/search?query=&category=&page=&limit=` | Search | Public |
+| GET | `/search?query=&category=&sort=&minPrice=&maxPrice=&inStock=&page=&limit=` | Search, filter and sort | Public |
 | GET | `/ecozone`, `/ecozone/:id` | Products with eco score > 60 | Public |
 | GET | `/:id` | Product details | Public |
 | GET | `/my-products` | Own listings | Protected |
@@ -230,7 +232,7 @@ cd backend
 npm run seed          # random users, products, reviews, orders and carts
 npm run seed:clean    # remove only the demo records
 ```
-Demo records use the `@demo.bigzone.dev` email domain, so real accounts are never touched. Seeding a non-local database requires `--yes`. Set `SEED=<number>` for repeatable output. Every demo account uses the password `Demo@1234`; try `buyer@demo.bigzone.dev`, `admin@demo.bigzone.dev` or any seller printed by the script. Demo product photos come from picsum.photos, so they are random rather than matching the product.
+Demo records use the `@demo.bigzone.dev` email domain, so real accounts are never touched. Seeding a non-local database requires `--yes`. Set `SEED=<number>` for repeatable output. Every demo account uses the password `Demo@1234`; try `buyer@demo.bigzone.dev`, `admin@demo.bigzone.dev` or any seller printed by the script. Demo product photos are category-matched Unsplash images.
 
 ### 6. Run the Development Servers
 
