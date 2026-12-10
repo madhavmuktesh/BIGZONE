@@ -58,7 +58,10 @@ const OrdersTab = ({ onOrdersChanged }) => {
       const data = await apiRequest(`/orders/${order._id}/status`, { method: "PATCH", body: payload });
       setState((prev) => ({
         ...prev,
-        orders: prev.orders.map((row) => (row._id === order._id ? mergeOrderUpdate(row, data.order) : row)),
+        orders:
+          filter !== "all" && payload.status !== filter
+            ? prev.orders.filter((row) => row._id !== order._id)
+            : prev.orders.map((row) => (row._id === order._id ? mergeOrderUpdate(row, data.order) : row)),
       }));
       toast.success(`Order ${orderCode(order)} is now ${payload.status}`);
       setDialog(null);

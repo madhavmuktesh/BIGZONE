@@ -1,6 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap.js";
 
 const Modal = ({ open, title, onClose, children, footer, maxWidth }) => {
+  const dialogRef = useRef(null);
+  useFocusTrap(open, dialogRef, ".modal-body input, .modal-body textarea, .modal-body select");
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => event.key === "Escape" && onClose?.();
@@ -16,8 +20,8 @@ const Modal = ({ open, title, onClose, children, footer, maxWidth }) => {
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={maxWidth ? { maxWidth } : undefined}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div className="modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} style={maxWidth ? { maxWidth } : undefined}>
         <div className="modal-head">
           <h3>{title}</h3>
           <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">

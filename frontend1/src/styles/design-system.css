@@ -1412,3 +1412,30 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (pointer: coarse) {
+  .btn-sm {
+    min-height: 40px;
+  }
+
+  .btn-icon,
+  .pcard-heart {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+
+  .qty button {
+    width: 42px;
+    height: 44px;
+  }
+
+  .chip {
+    min-height: 40px;
+  }
+
+  .page-btn {
+    min-width: 42px;
+    height: 42px;
+  }
+}

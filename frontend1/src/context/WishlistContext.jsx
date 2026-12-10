@@ -21,8 +21,25 @@ export const WishlistProvider = ({ children }) => {
   const [ids, setIds] = useState(() => readIds(key));
 
   useEffect(() => {
-    setIds(readIds(key));
-  }, [key]);
+    const own = readIds(key);
+    if (!user?._id) {
+      setIds(own);
+      return;
+    }
+
+    const guestKey = storageKey(null);
+    const guestIds = readIds(guestKey);
+    const merged = [...new Set([...own, ...guestIds])];
+    setIds(merged);
+    if (guestIds.length) {
+      try {
+        localStorage.setItem(key, JSON.stringify(merged));
+        localStorage.removeItem(guestKey);
+      } catch {
+        setIds(own);
+      }
+    }
+  }, [key, user?._id]);
 
   const persist = useCallback(
     (next) => {

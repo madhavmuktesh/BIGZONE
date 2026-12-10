@@ -62,7 +62,6 @@ const OrderStatusModal = ({ mode, order, busy, onClose, onSubmit }) => {
               className={`input ${error ? "is-invalid" : ""}`}
               value={value}
               maxLength={limit}
-              autoFocus
               aria-invalid={Boolean(error)}
               onChange={(e) => {
                 setValue(e.target.value);
@@ -75,7 +74,6 @@ const OrderStatusModal = ({ mode, order, busy, onClose, onSubmit }) => {
               className={`textarea ${error ? "is-invalid" : ""}`}
               value={value}
               maxLength={limit}
-              autoFocus
               aria-invalid={Boolean(error)}
               onChange={(e) => {
                 setValue(e.target.value);

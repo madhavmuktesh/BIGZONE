@@ -31,6 +31,8 @@ import SellerDashboard from "./pages/SellerDashboard.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import WishlistPage from "./pages/WishlistPage.jsx";
 
+import { useFocusFirstInvalid } from "./hooks/useFocusFirstInvalid.js";
+
 import "./index.css";
 
 const BARE_LAYOUT_ROUTES = ["/login", "/register", "/forgot-password"];
@@ -48,6 +50,7 @@ function AuthGate({ children }) {
 
 function Layout() {
   const { pathname } = useLocation();
+  useFocusFirstInvalid();
   const hideLayout =
     BARE_LAYOUT_ROUTES.includes(pathname) || pathname.startsWith("/reset-password/");
 

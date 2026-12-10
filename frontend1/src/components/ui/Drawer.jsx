@@ -1,6 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useFocusTrap } from "../../hooks/useFocusTrap.js";
 
 const Drawer = ({ open, onClose, title, side = "left", children }) => {
+  const panelRef = useRef(null);
+  useFocusTrap(open, panelRef, ".drawer-nav a");
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => event.key === "Escape" && onClose?.();
@@ -15,8 +18,8 @@ const Drawer = ({ open, onClose, title, side = "left", children }) => {
 
   return (
     <div className={`drawer ${open ? "is-open" : ""}`} inert={!open}>
-      <div className="drawer-backdrop" onClick={onClose} />
-      <aside className={`drawer-panel drawer-${side}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="drawer-backdrop" role="presentation" onClick={onClose} />
+      <aside ref={panelRef} tabIndex={-1} className={`drawer-panel drawer-${side}`} role="dialog" aria-modal={open} aria-label={title}>
         <div className="drawer-head">
           <strong>{title}</strong>
           <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close menu">

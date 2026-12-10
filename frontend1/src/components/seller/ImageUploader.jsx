@@ -35,7 +35,7 @@ const NewImageTile = ({ file, onRemove }) => {
 
 const ExistingImageTile = ({ image, index, removed, onToggle }) => (
   <li className={`pf-tile ${removed ? "is-removed" : ""}`}>
-    <img src={image.url} alt={`Current product image ${index + 1}`} />
+    <img src={image.url} alt={`Saved upload ${index + 1}`} />
     <span className="pf-tile-meta">{removed ? "Will be removed" : "Saved"}</span>
     <button
       type="button"

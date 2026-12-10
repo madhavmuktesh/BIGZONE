@@ -181,6 +181,36 @@ const AccountMenu = () => {
 
   const initial = user?.fullname?.trim()?.[0]?.toUpperCase() || "U";
 
+  useEffect(() => {
+    if (open) ref.current?.querySelector('[role="menuitem"]')?.focus();
+  }, [open]);
+
+  const onMenuKeyDown = (event) => {
+    if (!open) return;
+    const items = [...ref.current.querySelectorAll('[role="menuitem"]')];
+    const index = items.indexOf(document.activeElement);
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      ref.current.querySelector(".amenu-trigger")?.focus();
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(index + 1) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(index - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (event.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
   return (
     <div className="amenu" ref={ref}>
       <button
@@ -190,6 +220,7 @@ const AccountMenu = () => {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
+        onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
       >
         <span className="avatar">
           {user?.profilePhoto?.url ? <img src={user.profilePhoto.url} alt="" /> : initial}
@@ -199,7 +230,7 @@ const AccountMenu = () => {
       </button>
 
       {open && (
-        <div className="amenu-panel" role="menu">
+        <div className="amenu-panel" role="menu" tabIndex={-1} onKeyDown={onMenuKeyDown}>
           <div className="amenu-head">
             <strong>{user?.fullname}</strong>
             <small>{user?.email}</small>

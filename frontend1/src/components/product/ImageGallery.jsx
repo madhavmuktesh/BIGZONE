@@ -42,7 +42,7 @@ const ImageGallery = ({ images = [], name }) => {
   return (
     <div className="pd-gallery">
       <div className="pd-stage">
-        <img src={current.url} alt={`${name} - image ${index + 1} of ${count}`} />
+        <img src={current.url} alt={`${name} (${index + 1} of ${count})`} />
         {count > 1 && (
           <>
             <button
@@ -69,7 +69,7 @@ const ImageGallery = ({ images = [], name }) => {
       </div>
 
       {count > 1 && (
-        <div className="pd-thumbs" role="group" aria-label="Product images" onKeyDown={onThumbKeyDown}>
+        <div className="pd-thumbs" role="group" aria-label="Product images">
           {images.map((image, i) => (
             <button
               key={image.public_id || image.url}
@@ -79,6 +79,7 @@ const ImageGallery = ({ images = [], name }) => {
               }}
               className={`pd-thumb ${i === index ? "is-active" : ""}`}
               onClick={() => setIndex(i)}
+              onKeyDown={onThumbKeyDown}
               aria-label={`Show image ${i + 1} of ${count}`}
               aria-pressed={i === index}
               tabIndex={i === index ? 0 : -1}
