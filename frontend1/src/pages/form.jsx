@@ -303,7 +303,7 @@ const ProductUploadForm = () => {
     }
 
     return (
-      <form ref={formRef} className="layout-sidebar pf-layout" onSubmit={onSubmit} noValidate>
+      <form ref={formRef} className="pf-layout" onSubmit={onSubmit} noValidate>
         <div className="stack pf-main">
           {isBulk && (
             <BulkProductTabs

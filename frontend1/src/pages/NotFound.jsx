@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import "../styles/product.css";
 
 const NotFound = () => (
-  <main className="page">
+  <main className="hero nf-hero">
     <div className="container nf-wrap">
       <div className="nf-art" aria-hidden="true">
         <span className="nf-digit">4</span>
@@ -12,10 +12,10 @@ const NotFound = () => (
         <span className="nf-digit">4</span>
       </div>
       <h1>Page not found</h1>
-      <p className="muted nf-text">
+      <p className="nf-text">
         We could not find the page you were looking for. The link may be broken, or the page may have moved.
       </p>
-      <div className="row row-wrap nf-actions">
+      <div className="hero-cta nf-actions">
         <Link to="/" className="btn btn-primary btn-lg">
           <i className="fas fa-house" aria-hidden="true" /> Back to home
         </Link>

@@ -3,18 +3,19 @@ import { Link, useParams } from "react-router-dom";
 import Breadcrumbs from "../components/ui/Breadcrumbs.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Stars from "../components/ui/Stars.jsx";
-import ProductCard from "../components/ProductCard.jsx";
+import { ProductRailTrack, RailNav } from "../components/ProductRail.jsx";
 import ImageGallery from "../components/product/ImageGallery.jsx";
 import PurchasePanel from "../components/product/PurchasePanel.jsx";
 import EcoImpact from "../components/product/EcoImpact.jsx";
 import ReviewSection from "../components/product/ReviewSection.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useRailControls } from "../hooks/useRailControls.js";
 import { apiRequest } from "../services/api.js";
 import { categoryLink } from "../constants.js";
 import "../styles/product.css";
 
 const EXCERPT_LENGTH = 240;
-const RELATED_COUNT = 4;
+const RELATED_COUNT = 12;
 
 const excerpt = (text) => {
   if (text.length <= EXCERPT_LENGTH) return text;
@@ -40,12 +41,12 @@ const DetailSkeleton = () => (
     <div className="skeleton pd-skeleton-media" />
     <div>
       <div className="skeleton skeleton-line short" />
-      <div className="skeleton" style={{ height: 36, marginBottom: 16 }} />
+      <div className="skeleton pd-skeleton-title" />
       <div className="skeleton skeleton-line short" />
       <div className="skeleton skeleton-line" />
       <div className="skeleton skeleton-line" />
-      <div className="skeleton" style={{ height: 120, marginTop: 24 }} />
-      <div className="skeleton" style={{ height: 52, marginTop: 16 }} />
+      <div className="skeleton pd-skeleton-panel" />
+      <div className="skeleton pd-skeleton-cta" />
     </div>
   </div>
 );
@@ -68,6 +69,8 @@ const Specifications = ({ rows }) => (
 
 const RelatedProducts = ({ product }) => {
   const [related, setRelated] = useState([]);
+  const controls = useRailControls();
+  const { update } = controls;
   const { _id: productId, category } = product;
 
   useEffect(() => {
@@ -86,21 +89,24 @@ const RelatedProducts = ({ product }) => {
     };
   }, [productId, category]);
 
+  useEffect(() => {
+    update();
+  }, [related, update]);
+
   if (!related.length) return null;
 
   return (
     <section className="pd-related" aria-labelledby="pd-related-title">
       <div className="section-head">
         <h2 id="pd-related-title">More like this</h2>
-        <Link to={categoryLink(category)} className="link-arrow">
-          See all in {category}
-        </Link>
+        <div className="row">
+          <Link to={categoryLink(category)} className="link-arrow">
+            See all in {category}
+          </Link>
+          <RailNav controls={controls} />
+        </div>
       </div>
-      <div className="pgrid">
-        {related.map((item) => (
-          <ProductCard key={item._id} product={item} />
-        ))}
-      </div>
+      <ProductRailTrack controls={controls} products={related} loading={false} />
     </section>
   );
 };
@@ -188,6 +194,7 @@ const ProductDetailPage = () => {
   const userId = user?._id || user?.id;
   const canEdit = isAuthenticated && Boolean(sellerId) && (String(sellerId) === String(userId) || user?.role === "admin");
   const hasEco = product.ecoScore > 0;
+  const detailCount = (isLongDescription ? 1 : 0) + (specRows.length > 0 ? 1 : 0) + (hasEco ? 1 : 0);
 
   return (
     <main className="page">
@@ -257,21 +264,25 @@ const ProductDetailPage = () => {
           </div>
         </div>
 
-        <div className="pd-details">
-          {isLongDescription && (
-            <section className="pd-card pd-card-wide" aria-labelledby="pd-about-title">
-              <h2 id="pd-about-title" className="pd-section-title">
-                About this product
-              </h2>
-              <p className="pd-about">{description}</p>
-            </section>
+        <div className="pd-sections">
+          {detailCount > 0 && (
+            <div className={`pd-details pd-details-${detailCount}`}>
+              {isLongDescription && (
+                <section className="pd-card" aria-labelledby="pd-about-title">
+                  <h2 id="pd-about-title" className="pd-section-title">
+                    About this product
+                  </h2>
+                  <p className="pd-about">{description}</p>
+                </section>
+              )}
+
+              {specRows.length > 0 && <Specifications rows={specRows} />}
+              {hasEco && <EcoImpact product={product} />}
+            </div>
           )}
 
-          {specRows.length > 0 && <Specifications rows={specRows} />}
-          {hasEco && <EcoImpact product={product} />}
+          <ReviewSection product={product} onProductChange={updateProduct} />
         </div>
-
-        <ReviewSection product={product} onProductChange={updateProduct} />
 
         <RelatedProducts product={product} />
       </div>

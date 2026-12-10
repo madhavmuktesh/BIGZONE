@@ -45,7 +45,7 @@ const PlatformStats = ({ products, loading }) => {
     return (
       <div className="eco-stats" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="skeleton" style={{ height: 112, borderRadius: 18 }} />
+          <div key={i} className="skeleton eco-stat-skeleton" />
         ))}
       </div>
     );
@@ -102,33 +102,39 @@ const EcohomePage = () => {
   }, [products, category, sort]);
 
   return (
-    <main className="page">
-      <div className="container">
-        <section className="eco-hero">
+    <main className="eco-main">
+      <section className="hero eco-hero">
+        <div className="container hero-inner eco-hero-inner">
           <div className="eco-hero-copy">
-            <span className="eco-eyebrow">
+            <span className="hero-eyebrow">
               <i className="fas fa-leaf" aria-hidden="true" /> ECOZONE
             </span>
-            <h1>Shop with a lower footprint</h1>
-            <p>
+            <h1>
+              Shop with a <em>lower footprint</em>
+            </h1>
+            <p className="lead">
               Every product here has an AI-estimated eco score above 60 and a CO2 savings estimate, so you can compare
               before you buy.
             </p>
-            <div className="row row-wrap mt-4">
-              <a href="#eco-products" className="btn btn-primary">
+            <div className="hero-cta">
+              <a href="#eco-products" className="btn btn-primary btn-lg">
                 Browse eco products
               </a>
-              <a href="#eco-how" className="btn btn-secondary">
+              <a href="#eco-how" className="btn btn-secondary btn-lg">
                 How scores work
               </a>
             </div>
           </div>
           <EcoUserImpact />
-        </section>
+        </div>
+      </section>
 
+      <div className="container">
         <PlatformStats products={products} loading={loading} />
+      </div>
 
-        <section id="eco-products" className="eco-products" aria-labelledby="eco-products-title">
+      <section id="eco-products" className="eco-products" aria-labelledby="eco-products-title">
+        <div className="container">
           <div className="section-head">
             <div>
               <h2 id="eco-products-title">Eco-friendly products</h2>
@@ -138,8 +144,34 @@ const EcohomePage = () => {
                 </p>
               )}
             </div>
-            {products.length > 0 && (
-              <div className="field eco-sort">
+          </div>
+
+          {products.length > 0 && (
+            <div className="eco-toolbar">
+              {categories.length > 1 && (
+                <div className="eco-chips" role="group" aria-label="Filter by category">
+                  <button
+                    type="button"
+                    className={`chip ${category === "All" ? "is-active" : ""}`}
+                    aria-pressed={category === "All"}
+                    onClick={() => setCategory("All")}
+                  >
+                    All ({products.length})
+                  </button>
+                  {categories.map(([name, count]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`chip ${category === name ? "is-active" : ""}`}
+                      aria-pressed={category === name}
+                      onClick={() => setCategory(name)}
+                    >
+                      <i className={`fas ${categoryIcon(name)}`} aria-hidden="true" /> {name} ({count})
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="eco-sort">
                 <label className="label" htmlFor="eco-sort">
                   Sort by
                 </label>
@@ -151,30 +183,6 @@ const EcohomePage = () => {
                   ))}
                 </select>
               </div>
-            )}
-          </div>
-
-          {categories.length > 1 && (
-            <div className="eco-chips" role="group" aria-label="Filter by category">
-              <button
-                type="button"
-                className={`chip ${category === "All" ? "is-active" : ""}`}
-                aria-pressed={category === "All"}
-                onClick={() => setCategory("All")}
-              >
-                All ({products.length})
-              </button>
-              {categories.map(([name, count]) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={`chip ${category === name ? "is-active" : ""}`}
-                  aria-pressed={category === name}
-                  onClick={() => setCategory(name)}
-                >
-                  <i className={`fas ${categoryIcon(name)}`} aria-hidden="true" /> {name} ({count})
-                </button>
-              ))}
             </div>
           )}
 
@@ -197,18 +205,20 @@ const EcohomePage = () => {
           ) : (
             <ProductGrid products={visible} loading={loading} />
           )}
-        </section>
+        </div>
+      </section>
 
-        <section id="eco-how" className="eco-how" aria-labelledby="eco-how-title">
+      <section id="eco-how" className="eco-how" aria-labelledby="eco-how-title">
+        <div className="container">
           <div className="section-head">
             <div>
               <h2 id="eco-how-title">How eco scores work</h2>
               <p>Scores are estimates, so treat them as a starting point rather than a guarantee.</p>
             </div>
           </div>
-          <div className="grid grid-3">
+          <div className="eco-how-grid">
             {EXPLAINER.map((item) => (
-              <article key={item.title} className="card card-pad eco-how-card">
+              <article key={item.title} className="eco-how-card">
                 <span className="eco-how-icon" aria-hidden="true">
                   <i className={`fas ${item.icon}`} />
                 </span>
@@ -217,8 +227,8 @@ const EcohomePage = () => {
               </article>
             ))}
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 };

@@ -4,7 +4,7 @@ const ProductFormSidebar = ({ isEdit, isBulk, productCount, imageCount, submitti
   const submitLabel = isEdit ? "Save changes" : isBulk ? `Publish ${productCount} product${productCount === 1 ? "" : "s"}` : "Publish product";
 
   return (
-    <aside className="stack sticky pf-aside">
+    <aside className="stack pf-aside">
       <div className="card card-pad stack">
         <h2 className="card-title">{isEdit ? "Save your changes" : "Ready to publish?"}</h2>
 

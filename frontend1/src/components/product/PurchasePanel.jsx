@@ -4,6 +4,7 @@ import Price from "../ui/Price.jsx";
 import { formatINR } from "../../utils/format.js";
 import { FREE_SHIPPING_THRESHOLD, FLAT_SHIPPING_FEE } from "../../constants.js";
 import { useAddToCart } from "../../hooks/useAddToCart.js";
+import { useWishlist } from "../../context/WishlistContext.jsx";
 
 const LOW_STOCK_LIMIT = 5;
 
@@ -32,12 +33,14 @@ const StockState = ({ stock }) => {
 const PurchasePanel = ({ product }) => {
   const navigate = useNavigate();
   const { addToCart, pendingId, requireLogin, isAuthenticated } = useAddToCart();
+  const wishlist = useWishlist();
   const [quantity, setQuantity] = useState(1);
 
   const stock = product.stock?.quantity ?? 0;
   const inStock = stock > 0;
   const safeQuantity = Math.min(Math.max(quantity, 1), Math.max(stock, 1));
   const adding = pendingId === product._id;
+  const saved = wishlist.has(product._id);
   const savings = product.originalPrice > product.productprice ? product.originalPrice - product.productprice : 0;
 
   const buyNow = () => {
@@ -97,15 +100,23 @@ const PurchasePanel = ({ product }) => {
       <div className="pd-actions">
         <button
           type="button"
-          className="btn btn-secondary btn-lg"
+          className={`btn btn-primary btn-lg pd-add ${adding ? "is-loading" : ""}`}
           onClick={() => addToCart(product, safeQuantity)}
           disabled={!inStock || adding}
         >
-          {adding ? <span className="spinner" aria-hidden="true" /> : <i className="fas fa-cart-plus" aria-hidden="true" />}
-          {adding ? "Adding" : "Add to cart"}
+          <i className="fas fa-cart-plus" aria-hidden="true" /> Add to cart
         </button>
-        <button type="button" className="btn btn-primary btn-lg" onClick={buyNow} disabled={!inStock}>
+        <button type="button" className="btn btn-dark btn-lg pd-buynow" onClick={buyNow} disabled={!inStock}>
           <i className="fas fa-bolt" aria-hidden="true" /> Buy now
+        </button>
+        <button
+          type="button"
+          className={`btn btn-secondary pd-heart ${saved ? "is-saved" : ""}`}
+          onClick={() => wishlist.toggle(product)}
+          aria-pressed={saved}
+          aria-label={saved ? "Remove from wishlist" : "Save to wishlist"}
+        >
+          <i className={`${saved ? "fas" : "far"} fa-heart`} aria-hidden="true" />
         </button>
       </div>
 

@@ -11,7 +11,7 @@ import { ORDER_STATUSES, mergeOrderUpdate, orderCode } from "./sellerUtils.js";
 const PAGE_SIZE = 10;
 
 const OrdersSkeleton = () => (
-  <div className="stack" aria-busy="true" aria-label="Loading orders">
+  <div className="sd-orders" aria-busy="true" aria-label="Loading orders">
     {[0, 1, 2].map((i) => (
       <div key={i} className="skeleton sd-order-skeleton" />
     ))}
@@ -123,7 +123,7 @@ const OrdersTab = ({ onOrdersChanged }) => {
       )}
 
       {orders.length > 0 && (
-        <div className={`stack ${loading ? "sd-dim" : ""}`} aria-busy={loading}>
+        <div className={`sd-orders ${loading ? "sd-dim" : ""}`} aria-busy={loading}>
           {orders.map((order) => (
             <OrderCard
               key={order._id}

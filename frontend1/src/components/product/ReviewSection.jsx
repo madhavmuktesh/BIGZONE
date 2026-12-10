@@ -59,7 +59,7 @@ const ReviewItem = ({ review, isOwn, helped, busy, onHelpful, onEdit, onDelete }
           <p className="fw-600">
             {name} {isOwn && <span className="badge badge-primary">Your review</span>}
           </p>
-          <div className="row row-wrap" style={{ gap: 8 }}>
+          <div className="row row-wrap pd-review-meta">
             <Stars rating={review.rating} />
             <span className="muted text-xs">{formatDate(review.createdAt)}</span>
           </div>
@@ -187,7 +187,7 @@ const ReviewSection = ({ product, onProductChange }) => {
       </h2>
 
       <div className="pd-reviews-layout">
-        <div className="stack">
+        <div className="stack pd-reviews-side">
           <RatingSummary stats={product.reviewStats} />
 
           {!isAuthenticated && (

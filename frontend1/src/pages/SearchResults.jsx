@@ -6,6 +6,7 @@ import ProductGrid from "../components/ProductGrid.jsx";
 import Pagination from "../components/ui/Pagination.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Breadcrumbs from "../components/ui/Breadcrumbs.jsx";
+import "../styles/product.css";
 
 const PAGE_SIZE = 12;
 
@@ -98,14 +99,13 @@ const SearchResults = () => {
             <h1>{title}</h1>
             <p>{loading ? "Searching..." : `${state.totalCount} product${state.totalCount === 1 ? "" : "s"} found`}</p>
           </div>
-          <div className="row">
+          <div className="sr-sort">
             <label htmlFor="sort" className="label">
               Sort by
             </label>
             <select
               id="sort"
               className="select"
-              style={{ width: "auto", minWidth: 190 }}
               value={sort}
               onChange={(e) => update({ sort: e.target.value === "newest" ? "" : e.target.value })}
             >
@@ -118,98 +118,108 @@ const SearchResults = () => {
           </div>
         </div>
 
-        <div className="card card-pad-sm filters">
-          <div className="row row-wrap">
-            <button type="button" className={`chip ${!category ? "is-active" : ""}`} onClick={() => update({ category: "" })}>
-              All
-            </button>
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                className={`chip ${category.toLowerCase() === c.name.toLowerCase() ? "is-active" : ""}`}
-                onClick={() => update({ category: c.name })}
-              >
-                <i className={`fas ${c.icon}`} aria-hidden="true" /> {c.name}
-              </button>
-            ))}
-          </div>
-
-          <hr className="divider" />
-
-          <div className="row row-wrap row-between">
-            <form className="row row-wrap" onSubmit={applyPrice}>
-              <span className="label">Price (₹)</span>
-              <input
-                className="input filters-price"
-                type="number"
-                min="0"
-                inputMode="numeric"
-                placeholder="Min"
-                aria-label="Minimum price"
-                value={priceDraft.min}
-                onChange={(e) => setPriceDraft((d) => ({ ...d, min: e.target.value }))}
-              />
-              <span className="muted">to</span>
-              <input
-                className="input filters-price"
-                type="number"
-                min="0"
-                inputMode="numeric"
-                placeholder="Max"
-                aria-label="Maximum price"
-                value={priceDraft.max}
-                onChange={(e) => setPriceDraft((d) => ({ ...d, max: e.target.value }))}
-              />
-              <button type="submit" className="btn btn-soft btn-sm">
-                Apply
-              </button>
-            </form>
-
-            <div className="row">
-              <label className="check">
-                <input type="checkbox" checked={inStock} onChange={(e) => update({ inStock: e.target.checked })} />
-                In stock only
-              </label>
+        <div className="sr-layout">
+          <aside className="card sr-filters" aria-label="Filters">
+            <div className="sr-filters-head">
+              <h2 className="sr-filters-title">Filters</h2>
               {hasFilters && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams(new URLSearchParams())}>
                   <i className="fas fa-xmark" aria-hidden="true" /> Clear all
                 </button>
               )}
             </div>
-          </div>
-        </div>
 
-        <div className="mt-5">
-          {error ? (
-            <div className="alert alert-error row-between" role="alert">
-              <span>{error}</span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setParams(new URLSearchParams(params))}>
-                Retry
-              </button>
+            <div className="sr-filter sr-filter-cats">
+              <h3 className="sr-filter-title" id="sr-cat-title">
+                Category
+              </h3>
+              <div className="sr-cats" role="group" aria-labelledby="sr-cat-title">
+                <button type="button" className={`chip ${!category ? "is-active" : ""}`} onClick={() => update({ category: "" })}>
+                  All
+                </button>
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    className={`chip ${category.toLowerCase() === c.name.toLowerCase() ? "is-active" : ""}`}
+                    onClick={() => update({ category: c.name })}
+                  >
+                    <i className={`fas ${c.icon}`} aria-hidden="true" /> {c.name}
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : !loading && state.products.length === 0 ? (
-            <EmptyState
-              icon="fa-magnifying-glass"
-              title="No products match your search"
-              message="Try a different keyword, widen the price range or clear your filters."
-              actionLabel={hasFilters ? "Clear filters" : "Back to home"}
-              actionTo={hasFilters ? undefined : "/"}
-              onAction={hasFilters ? () => setParams(new URLSearchParams()) : undefined}
-            />
-          ) : (
-            <>
-              <ProductGrid products={state.products} loading={loading} skeletonCount={PAGE_SIZE} />
-              <Pagination
-                page={page}
-                totalPages={state.totalPages}
-                onChange={(next) => {
-                  update({ page: next === 1 ? "" : next }, { keepPage: true });
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
+
+            <form className="sr-filter" onSubmit={applyPrice}>
+              <h3 className="sr-filter-title">Price (₹)</h3>
+              <div className="sr-price">
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  placeholder="Min"
+                  aria-label="Minimum price"
+                  value={priceDraft.min}
+                  onChange={(e) => setPriceDraft((d) => ({ ...d, min: e.target.value }))}
+                />
+                <span className="muted">to</span>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  placeholder="Max"
+                  aria-label="Maximum price"
+                  value={priceDraft.max}
+                  onChange={(e) => setPriceDraft((d) => ({ ...d, max: e.target.value }))}
+                />
+              </div>
+              <button type="submit" className="btn btn-soft btn-sm btn-block">
+                Apply
+              </button>
+            </form>
+
+            <div className="sr-filter">
+              <h3 className="sr-filter-title">Availability</h3>
+              <label className="check">
+                <input type="checkbox" checked={inStock} onChange={(e) => update({ inStock: e.target.checked })} />
+                In stock only
+              </label>
+            </div>
+          </aside>
+
+          <section className="sr-results" aria-label="Search results">
+            {error ? (
+              <div className="alert alert-error sr-alert" role="alert">
+                <span className="grow">{error}</span>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setParams(new URLSearchParams(params))}>
+                  Retry
+                </button>
+              </div>
+            ) : !loading && state.products.length === 0 ? (
+              <EmptyState
+                icon="fa-magnifying-glass"
+                title="No products match your search"
+                message="Try a different keyword, widen the price range or clear your filters."
+                actionLabel={hasFilters ? "Clear filters" : "Back to home"}
+                actionTo={hasFilters ? undefined : "/"}
+                onAction={hasFilters ? () => setParams(new URLSearchParams()) : undefined}
               />
-            </>
-          )}
+            ) : (
+              <>
+                <ProductGrid products={state.products} loading={loading} skeletonCount={PAGE_SIZE} />
+                <Pagination
+                  page={page}
+                  totalPages={state.totalPages}
+                  onChange={(next) => {
+                    update({ page: next === 1 ? "" : next }, { keepPage: true });
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+              </>
+            )}
+          </section>
         </div>
       </div>
     </main>

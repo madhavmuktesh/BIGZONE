@@ -8,8 +8,8 @@ const formatKg = (value) => `${(Number(value) || 0).toFixed(1)} kg`;
 const ImpactSkeleton = () => (
   <div className="eco-impact card card-pad" aria-busy="true" aria-label="Loading your impact">
     <div className="skeleton skeleton-line short" />
-    <div className="skeleton" style={{ height: 56, marginBottom: 16 }} />
-    <div className="skeleton" style={{ height: 8 }} />
+    <div className="skeleton eco-skel-value" />
+    <div className="skeleton eco-skel-bar" />
   </div>
 );
 

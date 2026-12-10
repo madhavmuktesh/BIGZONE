@@ -167,7 +167,7 @@ const ProductsTab = ({ products, onReload, onDeleted }) => {
           />
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap sd-table-wrap">
           <table className="table sd-table">
             <thead>
               <tr>
