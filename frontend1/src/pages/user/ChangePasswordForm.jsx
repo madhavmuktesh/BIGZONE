@@ -46,7 +46,7 @@ const ChangePasswordForm = () => {
   };
 
   return (
-    <form className="stack" onSubmit={handleSubmit} noValidate>
+    <form className="acc-pw-form" onSubmit={handleSubmit} noValidate>
       {formError && (
         <div className="alert alert-error" role="alert">
           <i className="fas fa-circle-exclamation" aria-hidden="true" />
@@ -78,7 +78,7 @@ const ChangePasswordForm = () => {
         error={errors.confirmPassword}
         autoComplete="new-password"
       />
-      <div>
+      <div className="acc-pw-actions">
         <button type="submit" className="btn btn-primary" disabled={submitting}>
           {submitting ? <span className="spinner" aria-hidden="true" /> : null}
           {submitting ? "Updating" : "Update password"}

@@ -139,95 +139,104 @@ const ProfilePage = () => {
 
   return (
     <main className="page">
-      <div className="container container-narrow">
+      <div className="container">
         <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "My profile" }]} />
 
-        <section className="card card-pad" aria-labelledby="profile-name">
-          <div className="acc-hero">
-            <div className="avatar avatar-lg">
-              {user.profilePhoto?.url ? (
-                <img src={user.profilePhoto.url} alt={`${user.fullname} profile`} />
-              ) : (
-                <span aria-hidden="true">{user.fullname?.charAt(0).toUpperCase()}</span>
-              )}
-            </div>
-            <div className="acc-hero-info">
-              <h1 id="profile-name">{user.fullname}</h1>
-              <div className="acc-hero-meta">
-                <span>{user.email}</span>
+        <div className="acc-layout">
+          <aside className="acc-side">
+            <section className="card acc-identity" aria-labelledby="profile-name">
+              <div className="acc-cover" aria-hidden="true" />
+              <div className="acc-identity-body">
+                <div className="avatar avatar-lg acc-avatar">
+                  {user.profilePhoto?.url ? (
+                    <img src={user.profilePhoto.url} alt={`${user.fullname} profile`} />
+                  ) : (
+                    <span aria-hidden="true">{user.fullname?.charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+                <h1 id="profile-name">{user.fullname}</h1>
                 <span className="badge badge-primary">{ROLE_LABELS[user.role] || user.role}</span>
-                {memberSince && <span>Member since {memberSince}</span>}
-              </div>
-              {bio && <p className="acc-bio">{bio}</p>}
-            </div>
-            <Link to="/editprofile" className="btn btn-secondary">
-              <i className="fas fa-pen" aria-hidden="true" /> Edit profile
-            </Link>
-          </div>
-        </section>
-
-        <div className="grid grid-2 mt-4" style={{ alignItems: "start" }}>
-          <section className="card card-pad" aria-labelledby="eco-title">
-            <h2 id="eco-title" className="acc-title">
-              <i className="fas fa-leaf" aria-hidden="true" style={{ color: "var(--primary)" }} /> Your eco impact
-            </h2>
-            <EcoImpact stats={user.ecoStats} />
-          </section>
-
-          <section className="card card-pad" aria-labelledby="links-title">
-            <h2 id="links-title" className="acc-title">
-              Quick links
-            </h2>
-            <nav className="acc-links" aria-label="Account shortcuts">
-              {links.map((link) => (
-                <Link key={link.to} to={link.to} className="acc-link">
-                  <span className="acc-link-icon">
-                    <i className={`fas ${link.icon}`} aria-hidden="true" />
-                  </span>
-                  {link.label}
-                  <i className="fas fa-chevron-right acc-link-chevron" aria-hidden="true" />
+                <ul className="acc-meta">
+                  <li>
+                    <i className="fas fa-envelope" aria-hidden="true" />
+                    <span>{user.email}</span>
+                  </li>
+                  {memberSince && (
+                    <li>
+                      <i className="fas fa-calendar-check" aria-hidden="true" />
+                      <span>Member since {memberSince}</span>
+                    </li>
+                  )}
+                </ul>
+                {bio && <p className="acc-bio">{bio}</p>}
+                <Link to="/editprofile" className="btn btn-primary btn-block">
+                  <i className="fas fa-pen" aria-hidden="true" /> Edit profile
                 </Link>
-              ))}
-            </nav>
-          </section>
-        </div>
+              </div>
+            </section>
+          </aside>
 
-        <section className="card card-pad mt-4" aria-labelledby="address-title">
-          <div className="row row-between row-wrap mb-4">
-            <h2 id="address-title" className="acc-title acc-title-flush">
-              Default delivery address
-            </h2>
-            <Link to="/address" className="link-arrow">
-              Manage addresses
-            </Link>
-          </div>
-          <DefaultAddress state={addressState} onRetry={loadAddress} />
-        </section>
+          <div className="acc-grid">
+            <section className="card acc-card" aria-labelledby="eco-title">
+              <h2 id="eco-title" className="acc-title">
+                <i className="fas fa-leaf acc-title-icon" aria-hidden="true" /> Your eco impact
+              </h2>
+              <EcoImpact stats={user.ecoStats} />
+            </section>
 
-        <section className="card card-pad mt-4" aria-labelledby="password-title">
-          <h2 id="password-title" className="acc-title">
-            Change password
-          </h2>
-          <div style={{ maxWidth: 460 }}>
-            <ChangePasswordForm />
-          </div>
-        </section>
+            <section className="card acc-card" aria-labelledby="links-title">
+              <h2 id="links-title" className="acc-title">
+                Quick links
+              </h2>
+              <nav className="acc-links" aria-label="Account shortcuts">
+                {links.map((link) => (
+                  <Link key={link.to} to={link.to} className="acc-link">
+                    <span className="acc-link-icon">
+                      <i className={`fas ${link.icon}`} aria-hidden="true" />
+                    </span>
+                    {link.label}
+                    <i className="fas fa-chevron-right acc-link-chevron" aria-hidden="true" />
+                  </Link>
+                ))}
+              </nav>
+            </section>
 
-        <section className="card card-pad acc-danger mt-4" aria-labelledby="danger-title">
-          <div className="row row-between row-wrap">
-            <div>
+            <section className="card acc-card" aria-labelledby="address-title">
+              <div className="acc-card-head">
+                <h2 id="address-title" className="acc-title acc-title-flush">
+                  Default delivery address
+                </h2>
+                <Link to="/address" className="link-arrow">
+                  Manage
+                </Link>
+              </div>
+              <DefaultAddress state={addressState} onRetry={loadAddress} />
+            </section>
+
+            <section className="card acc-card acc-danger" aria-labelledby="danger-title">
               <h2 id="danger-title" className="acc-title acc-title-flush">
                 Delete account
               </h2>
-              <p className="muted text-sm mt-1">
+              <p className="muted text-sm">
                 Permanently remove your account, addresses and cart. This cannot be undone.
               </p>
-            </div>
-            <button type="button" className="btn btn-danger-outline" onClick={() => setDeleteOpen(true)}>
-              <i className="fas fa-trash" aria-hidden="true" /> Delete account
-            </button>
+              <button
+                type="button"
+                className="btn btn-danger-outline acc-danger-btn"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <i className="fas fa-trash" aria-hidden="true" /> Delete account
+              </button>
+            </section>
+
+            <section className="card acc-card acc-wide" aria-labelledby="password-title">
+              <h2 id="password-title" className="acc-title">
+                <i className="fas fa-shield-halved acc-title-icon" aria-hidden="true" /> Change password
+              </h2>
+              <ChangePasswordForm />
+            </section>
           </div>
-        </section>
+        </div>
       </div>
 
       <DeleteAccountModal open={deleteOpen} onClose={() => setDeleteOpen(false)} />

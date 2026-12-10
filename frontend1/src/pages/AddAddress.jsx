@@ -43,6 +43,58 @@ const validate = (form) => {
 
 const DIGIT_LIMITS = { mobile: 10, pincode: 6 };
 
+const previewLines = (form) =>
+  [
+    [form.house, form.area].map((part) => part.trim()).filter(Boolean).join(", "),
+    form.location.trim(),
+    [form.city, form.state].map((part) => part.trim()).filter(Boolean).join(", "),
+    form.pincode ? `PIN ${form.pincode}` : "",
+    form.country.trim(),
+  ].filter(Boolean);
+
+const DeliveryLabel = ({ form }) => {
+  const name = form.fullName.trim();
+  const lines = previewLines(form);
+  const touched = Boolean(
+    name || form.mobile || form.house.trim() || form.area.trim() || form.city.trim() || form.state || form.pincode || form.location.trim()
+  );
+
+  return (
+    <section className="card addr-label" aria-labelledby="label-title" aria-live="polite">
+      <div className="addr-label-head">
+        <h2 id="label-title" className="acc-title acc-title-flush">
+          Delivery label
+        </h2>
+        {form.makeDefault && (
+          <span className="badge badge-primary">
+            <i className="fas fa-check" aria-hidden="true" /> Default
+          </span>
+        )}
+      </div>
+      <div className={`addr-label-sheet ${touched ? "" : "is-empty"}`}>
+        <span className="addr-label-tag">
+          <i className="fas fa-box" aria-hidden="true" /> Deliver to
+        </span>
+        {touched ? (
+          <div className="addr-label-body">
+            {name && <strong className="addr-label-name">{name}</strong>}
+            {lines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+            {form.mobile && (
+              <div className="addr-label-phone">
+                <i className="fas fa-phone" aria-hidden="true" /> {form.mobile}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="muted">Your label builds up here as you fill in the form.</p>
+        )}
+      </div>
+    </section>
+  );
+};
+
 const AddAddressPage = () => {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -158,7 +210,7 @@ const AddAddressPage = () => {
   if (loadError) {
     return (
       <main className="page">
-        <div className="container container-narrow">
+        <div className="container">
           <Breadcrumbs items={crumbs} />
           <div className="alert alert-error" role="alert">
             <span className="grow">{loadError}</span>
@@ -176,7 +228,7 @@ const AddAddressPage = () => {
 
   return (
     <main className="page">
-      <div className="container container-narrow">
+      <div className="container">
         <Breadcrumbs items={crumbs} />
         <div className="page-header">
           <div>
@@ -185,84 +237,89 @@ const AddAddressPage = () => {
           </div>
         </div>
 
-        <form className="card card-pad stack addr-form" onSubmit={handleSubmit} noValidate>
-          {formError && (
-            <div className="alert alert-error" role="alert">
-              <i className="fas fa-circle-exclamation" aria-hidden="true" />
-              <span>{formError}</span>
+        <div className="addr-layout">
+          <form className="card acc-card acc-form" onSubmit={handleSubmit} noValidate>
+            {formError && (
+              <div className="alert alert-error" role="alert">
+                <i className="fas fa-circle-exclamation" aria-hidden="true" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div className="form-grid">
+              {field("fullName", "Full name", { autoComplete: "name" })}
+              {field("mobile", "Mobile number", {
+                type: "tel",
+                inputMode: "numeric",
+                autoComplete: "tel-national",
+                placeholder: "10-digit number",
+              })}
+              {field("country", "Country", { autoComplete: "country-name" })}
+              {field("pincode", "Pincode", {
+                inputMode: "numeric",
+                autoComplete: "postal-code",
+                placeholder: "6-digit pincode",
+              })}
+              {field("house", "Flat, house no., building", { autoComplete: "address-line1" })}
+              {field("area", "Area, street, village", { autoComplete: "address-line2" })}
+              {field("city", "Town / city", { autoComplete: "address-level2" })}
+
+              <div className="field">
+                <label className="label" htmlFor="state">
+                  State <span className="req" aria-hidden="true">*</span>
+                </label>
+                <select
+                  id="state"
+                  name="state"
+                  className={`select ${errors.state ? "is-invalid" : ""}`}
+                  value={form.state}
+                  onChange={handleChange}
+                  autoComplete="address-level1"
+                  aria-invalid={Boolean(errors.state)}
+                  aria-describedby={errors.state ? "state-error" : undefined}
+                >
+                  <option value="">Select a state</option>
+                  {INDIAN_STATES.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                {errors.state && (
+                  <span id="state-error" className="field-error" role="alert">
+                    {errors.state}
+                  </span>
+                )}
+              </div>
+
+              {field("location", "Landmark (optional)", { placeholder: "Near a well-known place" }, true)}
             </div>
-          )}
 
-          <div className="form-grid">
-            {field("country", "Country", { autoComplete: "country-name" }, true)}
-            {field("fullName", "Full name", { autoComplete: "name" })}
-            {field("mobile", "Mobile number", {
-              type: "tel",
-              inputMode: "numeric",
-              autoComplete: "tel-national",
-              placeholder: "10-digit number",
-            })}
-            {field("pincode", "Pincode", {
-              inputMode: "numeric",
-              autoComplete: "postal-code",
-              placeholder: "6-digit pincode",
-            })}
-            {field("house", "Flat, house no., building", { autoComplete: "address-line1" })}
-            {field("area", "Area, street, village", { autoComplete: "address-line2" }, true)}
-            {field("city", "Town / city", { autoComplete: "address-level2" })}
-
-            <div className="field">
-              <label className="label" htmlFor="state">
-                State <span className="req" aria-hidden="true">*</span>
-              </label>
-              <select
-                id="state"
-                name="state"
-                className={`select ${errors.state ? "is-invalid" : ""}`}
-                value={form.state}
+            <label className="check">
+              <input
+                type="checkbox"
+                name="makeDefault"
+                checked={form.makeDefault}
                 onChange={handleChange}
-                autoComplete="address-level1"
-                aria-invalid={Boolean(errors.state)}
-                aria-describedby={errors.state ? "state-error" : undefined}
-              >
-                <option value="">Select a state</option>
-                {INDIAN_STATES.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              {errors.state && (
-                <span id="state-error" className="field-error" role="alert">
-                  {errors.state}
-                </span>
-              )}
+                disabled={lockDefault}
+              />
+              Make this my default address
+            </label>
+
+            <div className="acc-actions">
+              <Link to={location.state?.from || "/address"} className="btn btn-secondary">
+                Cancel
+              </Link>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? <span className="spinner" aria-hidden="true" /> : null}
+                {saving ? "Saving" : isEdit ? "Save changes" : "Save address"}
+              </button>
             </div>
-
-            {field("location", "Landmark (optional)", { placeholder: "Near a well-known place" }, true)}
-          </div>
-
-          <label className="check">
-            <input
-              type="checkbox"
-              name="makeDefault"
-              checked={form.makeDefault}
-              onChange={handleChange}
-              disabled={lockDefault}
-            />
-            Make this my default address
-          </label>
-
-          <div className="acc-actions">
-            <Link to={location.state?.from || "/address"} className="btn btn-secondary">
-              Cancel
-            </Link>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? <span className="spinner" aria-hidden="true" /> : null}
-              {saving ? "Saving" : isEdit ? "Save changes" : "Save address"}
-            </button>
-          </div>
-        </form>
+          </form>
+          <aside className="addr-side">
+            <DeliveryLabel form={form} />
+          </aside>
+        </div>
       </div>
     </main>
   );

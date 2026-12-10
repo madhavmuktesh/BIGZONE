@@ -105,8 +105,8 @@ const RegisterPage = () => {
           </div>
         )}
 
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label" style={{ marginBottom: 6 }}>I want to</legend>
+        <fieldset className="auth-fieldset">
+          <legend className="label">I want to</legend>
           <div className="auth-roles">
             {ROLES.map((role) => (
               <label key={role.value} className="auth-role">

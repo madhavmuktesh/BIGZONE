@@ -42,7 +42,7 @@ const ForgotPassword = () => {
             If an account exists for <strong>{email.trim()}</strong>, a link to reset your password is on its way.
             The link expires shortly, so use it soon.
           </p>
-          <div className="stack-sm" style={{ width: "100%" }}>
+          <div className="stack-sm auth-success-actions">
             <Link to="/login" className="btn btn-primary btn-block">
               Back to sign in
             </Link>

@@ -1,16 +1,7 @@
-import { Link } from "react-router-dom";
 import { FREE_SHIPPING_THRESHOLD } from "../../constants.js";
 import { formatINR } from "../../utils/format.js";
 import "../../styles/account.css";
-
-const Logo = ({ light = false }) => (
-  <Link to="/" className={`logo ${light ? "logo-light" : ""}`} aria-label="BIGZONE home">
-    <span className="logo-mark">
-      <i className="fas fa-leaf" aria-hidden="true" />
-    </span>
-    BIGZONE
-  </Link>
-);
+import Logo from "../../components/ui/Logo.jsx";
 
 const POINTS = [
   {
@@ -34,13 +25,14 @@ const AuthLayout = ({ children, wide = false }) => (
   <div className="auth-page">
     <aside className="auth-brand">
       <Logo light />
-      <div className="stack" style={{ gap: "var(--space-6)" }}>
-        <div>
-          <h2>Shop smarter. Shop greener.</h2>
-          <p className="auth-brand-lead">
-            One marketplace for everyday essentials, with the planet in mind.
-          </p>
-        </div>
+      <div className="auth-brand-body">
+        <span className="auth-eyebrow">
+          <i className="fas fa-leaf" aria-hidden="true" /> Eco-conscious marketplace
+        </span>
+        <h2>Shop smarter. Shop greener.</h2>
+        <p className="auth-brand-lead">
+          One marketplace for everyday essentials, with the planet in mind.
+        </p>
         <ul className="auth-points">
           {POINTS.map((point) => (
             <li key={point.title}>

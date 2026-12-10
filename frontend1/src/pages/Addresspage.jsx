@@ -13,6 +13,9 @@ const MAX_ADDRESSES = 10;
 const AddressCard = ({ address, busy, onMakeDefault, onDelete }) => (
   <article className={`card addr-card ${address.makeDefault ? "is-default" : ""}`}>
     <div className="addr-card-head">
+      <span className="addr-pin" aria-hidden="true">
+        <i className="fas fa-location-dot" />
+      </span>
       <h3 className="addr-name">{address.fullName}</h3>
       {address.makeDefault && (
         <span className="badge badge-primary">
@@ -52,7 +55,7 @@ const AddressCard = ({ address, busy, onMakeDefault, onDelete }) => (
 
 const AddressSkeleton = () => (
   <div className="addr-list" aria-busy="true" aria-label="Loading addresses">
-    {[0, 1].map((key) => (
+    {[0, 1, 2].map((key) => (
       <div key={key} className="card addr-card">
         <div className="skeleton skeleton-line short" />
         <div className="skeleton skeleton-line" />
@@ -122,7 +125,7 @@ const AddressPage = () => {
 
   return (
     <main className="page">
-      <div className="container container-narrow">
+      <div className="container">
         <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "My profile", to: "/profile" }, { label: "Addresses" }]} />
         <div className="page-header">
           <div>
@@ -174,6 +177,23 @@ const AddressPage = () => {
                 onDelete={setPendingDelete}
               />
             ))}
+            {atLimit ? (
+              <div className="addr-add addr-add-limit">
+                <span className="addr-add-icon" aria-hidden="true">
+                  <i className="fas fa-check" />
+                </span>
+                <strong>Address book is full</strong>
+                <span>You can save up to {MAX_ADDRESSES} addresses.</span>
+              </div>
+            ) : (
+              <Link to="/addaddress" className="addr-add">
+                <span className="addr-add-icon" aria-hidden="true">
+                  <i className="fas fa-plus" />
+                </span>
+                <strong>Add a new address</strong>
+                <span>Save another place for your orders to arrive.</span>
+              </Link>
+            )}
           </div>
         )}
       </div>

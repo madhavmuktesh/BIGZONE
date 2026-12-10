@@ -67,12 +67,16 @@ const ProfilePhotoUploader = () => {
 
   return (
     <div className="acc-photo">
-      <div className="avatar avatar-lg">
+      <div className="avatar avatar-lg acc-photo-avatar">
         {shown ? (
           <img src={shown} alt={preview ? "Selected profile photo preview" : "Current profile photo"} />
         ) : (
           <span aria-hidden="true">{user.fullname?.charAt(0).toUpperCase()}</span>
         )}
+      </div>
+      <div className="acc-photo-name">
+        <strong>{user.fullname}</strong>
+        <span className="muted text-sm">{preview ? "New photo selected" : "Current photo"}</span>
       </div>
       <div className="acc-photo-actions">
         <input
@@ -83,8 +87,8 @@ const ProfilePhotoUploader = () => {
           className="sr-only"
           onChange={handleSelect}
         />
-        <div className="row row-wrap">
-          <label htmlFor="profilePhoto" className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+        <div className="acc-photo-buttons">
+          <label htmlFor="profilePhoto" className="btn btn-secondary btn-sm acc-photo-pick">
             <i className="fas fa-image" aria-hidden="true" /> Choose photo
           </label>
           {file && (
@@ -99,7 +103,7 @@ const ProfilePhotoUploader = () => {
             </>
           )}
         </div>
-        <span className="field-help">JPG, PNG, GIF or WebP, up to 10MB.</span>
+        <span className="field-help acc-photo-help">JPG, PNG, GIF or WebP, up to 10MB.</span>
         {error && (
           <span className="field-error" role="alert">
             {error}
