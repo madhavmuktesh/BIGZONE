@@ -1,375 +1,270 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import '../styles/AddAddressPage.css';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import axios from 'axios';
-import { API_BASE_URL as API_BASE } from "../config.js";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import toast from "react-hot-toast";
+import { apiRequest } from "../services/api.js";
+import Breadcrumbs from "../components/ui/Breadcrumbs.jsx";
+import LoadingScreen from "../components/LoadingScreen.jsx";
+import { INDIAN_STATES, pickAddressPayload } from "./addressData.js";
+import "../styles/account.css";
 
-const FormField = ({ id, label, value, onChange, onFocus, onBlur, isFocused, children, ...props }) => {
-  const wrapperClasses = [
-    'address-form-field-wrapper',
-    isFocused ? 'address-input-focused' : '',
-    value ? 'address-input-filled' : '',
-  ].filter(Boolean).join(' ');
-
-  return (
-    <div className={wrapperClasses}>
-      <input
-        id={id}
-        value={value || ''}
-        onChange={onChange}
-        onFocus={() => onFocus(id)}
-        onBlur={onBlur}
-        className="address-form-input"
-        placeholder=" "
-        {...props}
-      />
-      <label htmlFor={id} className="address-floating-label">{label}</label>
-      {children}
-    </div>
-  );
+const EMPTY = {
+  country: "India",
+  fullName: "",
+  mobile: "",
+  pincode: "",
+  house: "",
+  area: "",
+  city: "",
+  state: "",
+  location: "",
+  makeDefault: false,
 };
 
-const AddAddressPage = () => {
-  const navigate = useNavigate();
-  const { id } = useParams();
-  const isEditMode = Boolean(id);
+const REQUIRED = {
+  fullName: "Enter the recipient's full name.",
+  house: "Enter a house, flat or building.",
+  area: "Enter the area, street or village.",
+  city: "Enter the city.",
+  state: "Select a state.",
+  country: "Enter the country.",
+};
 
-  const [formData, setFormData] = useState({
-    country: 'IN',
-    fullName: '',
-    mobile: '',
-    location: '',
-    house: '',
-    area: '',
-    pincode: '',
-    city: '',
-    state: '',
-    makeDefault: false,
+const validate = (form) => {
+  const errors = {};
+  Object.entries(REQUIRED).forEach(([field, message]) => {
+    if (!String(form[field]).trim()) errors[field] = message;
   });
+  if (!form.mobile) errors.mobile = "Enter a mobile number.";
+  else if (!/^\d{10}$/.test(form.mobile)) errors.mobile = "Mobile number must be exactly 10 digits.";
+  if (!form.pincode) errors.pincode = "Enter a pincode.";
+  else if (!/^\d{6}$/.test(form.pincode)) errors.pincode = "Pincode must be exactly 6 digits.";
+  return errors;
+};
 
-  const [focusedField, setFocusedField] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+const DIGIT_LIMITS = { mobile: 10, pincode: 6 };
+
+const AddAddressPage = () => {
+  const { id } = useParams();
+  const isEdit = Boolean(id);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [loading, setLoading] = useState(isEdit);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [lockDefault, setLockDefault] = useState(false);
 
   useEffect(() => {
-    if (!isEditMode) {
-      try {
-        const draft = localStorage.getItem('addressDraft');
-        if (draft) {
-          const data = JSON.parse(draft);
-          setFormData(prevData => ({ ...prevData, ...data }));
+    let active = true;
+    setLoading(isEdit);
+    setLoadError("");
+    const request = isEdit ? apiRequest(`/addresses/${id}`) : apiRequest("/addresses");
+    request
+      .then((data) => {
+        if (!active) return;
+        if (isEdit) {
+          setForm({ ...EMPTY, ...pickAddressPayload(data.address) });
+          setLockDefault(Boolean(data.address.makeDefault));
+        } else {
+          const none = (data.addresses || []).length === 0;
+          setLockDefault(none);
+          if (none) setForm((prev) => ({ ...prev, makeDefault: true }));
         }
-      } catch (error) {
-        console.error("Could not parse address draft:", error);
-      }
-    }
-  }, [isEditMode]);
-
-  useEffect(() => {
-    if (!isEditMode) return;
-
-    const fetchAddress = async () => {
-      setIsLoading(true);
-      try {
-        const res = await axios.get(`${API_BASE}/addresses/${id}`, { withCredentials: true });
-        const address = res.data?.address || res.data;
-        if (!address) {
-          alert('Address not found');
-          navigate('/address');
-          return;
-        }
-
-        setFormData({
-          country: address.country || 'IN',
-          fullName: address.fullName || '',
-          mobile: address.mobile || '',
-          location: address.location || '',
-          house: address.house || '',
-          area: address.area || '',
-          pincode: address.pincode || '',
-          city: address.city || '',
-          state: address.state || '',
-          makeDefault: !!address.makeDefault,
-        });
-      } catch (err) {
-        console.error('Failed to load address for edit:', err);
-        alert(err?.response?.data?.message || 'Failed to load address');
-        navigate('/address');
-      } finally {
-        setIsLoading(false);
-      }
+      })
+      .catch((err) => {
+        if (active && isEdit) setLoadError(err.message || "Could not load this address.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
+  }, [id, isEdit, reloadKey]);
 
-    fetchAddress();
-  }, [id, isEditMode, API_BASE, navigate]);
-
-  const requiredFields = ['country', 'fullName', 'mobile', 'house', 'area', 'pincode', 'city', 'state'];
-
-  const progress = useMemo(() => {
-    const filledCount = requiredFields.filter(field => 
-      formData[field] && String(formData[field]).trim() !== ''
-    ).length;
-    if (requiredFields.length === 0) return 0;
-    return (filledCount / requiredFields.length) * 100;
-  }, [formData, requiredFields]);
-
-  const handleChange = (e) => {
-    const { id, value, type, checked } = e.target;
-    let processedValue = type === 'checkbox' ? checked : value;
-
-    if (id === 'mobile') {
-      const digits = value.replace(/\D/g, '');
-      processedValue = digits.slice(0, 10);
-    }
-
-    setFormData(prev => ({ ...prev, [id]: processedValue }));
+  const handleChange = (event) => {
+    const { name, type, checked } = event.target;
+    let { value } = event.target;
+    if (DIGIT_LIMITS[name]) value = value.replace(/\D/g, "").slice(0, DIGIT_LIMITS[name]);
+    setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormError("");
   };
 
-  const handlePincodeBlur = () => {
-    setFocusedField(null);
-    if (formData.pincode === '500081') {
-      setTimeout(() => {
-        setFormData(prev => ({ ...prev, city: 'Hyderabad', state: 'Telangana' }));
-      }, 500);
-    } else if (formData.pincode === '520008') {
-      setTimeout(() => {
-        setFormData(prev => ({ ...prev, city: 'Vijayawada', state: 'Andhra Pradesh' }));
-      }, 500);
-    }
+  const redirectTarget = () => {
+    const stored = sessionStorage.getItem("redirectAfterAddress");
+    sessionStorage.removeItem("redirectAfterAddress");
+    return location.state?.from || stored || "/address";
   };
 
-  const handleSave = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const next = validate(form);
+    setErrors(next);
+    if (Object.values(next).some(Boolean)) return;
 
+    setSaving(true);
+    setFormError("");
+    const payload = pickAddressPayload(
+      Object.fromEntries(Object.entries(form).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]))
+    );
     try {
-      if (isEditMode) {
-        const res = await axios.patch(`${API_BASE}/addresses/${id}`, formData, { 
-          withCredentials: true 
-        });
-        if (res.data?.success) {
-          alert('Address updated successfully!');
-          navigate('/address');
-        } else {
-          alert(res.data?.message || 'Failed to update address');
-        }
-      } else {
-        const res = await axios.post(`${API_BASE}/addresses`, formData, { 
-          withCredentials: true 
-        });
-        if (res.data?.success) {
-          localStorage.removeItem('addressDraft');
-          alert('Address saved successfully!');
-          navigate('/address');
-        } else {
-          alert(res.data?.message || 'Failed to save address');
-        }
-      }
+      await apiRequest(isEdit ? `/addresses/${id}` : "/addresses", {
+        method: isEdit ? "PATCH" : "POST",
+        body: payload,
+      });
+      toast.success(isEdit ? "Address updated" : "Address saved");
+      navigate(redirectTarget(), { replace: true });
     } catch (err) {
-      console.error('Error saving address:', err?.response?.data || err);
-      const msg = err?.response?.data?.message || 
-        (err?.response?.data?.errors ? err.response.data.errors.join(', ') : err.message) || 
-        'Error saving address';
-      alert(msg);
-    } finally {
-      setIsSubmitting(false);
+      setFormError(err.message || "Could not save the address.");
+      setSaving(false);
     }
   };
 
-  const saveDraft = () => {
-    localStorage.setItem('addressDraft', JSON.stringify(formData));
-    alert('Draft saved successfully!');
-  };
+  const field = (name, label, inputProps = {}, span = false) => (
+    <div className={`field ${span ? "span-2" : ""}`}>
+      <label className="label" htmlFor={name}>
+        {label} {name !== "location" && <span className="req" aria-hidden="true">*</span>}
+      </label>
+      <input
+        id={name}
+        name={name}
+        className={`input ${errors[name] ? "is-invalid" : ""}`}
+        value={form[name]}
+        onChange={handleChange}
+        aria-invalid={Boolean(errors[name])}
+        aria-describedby={errors[name] ? `${name}-error` : undefined}
+        {...inputProps}
+      />
+      {errors[name] && (
+        <span id={`${name}-error`} className="field-error" role="alert">
+          {errors[name]}
+        </span>
+      )}
+    </div>
+  );
 
-  const goBack = () => {
-    if (window.confirm('Are you sure? Unsaved changes will be lost.')) {
-      navigate(-1);
-    }
-  };
+  const crumbs = [
+    { label: "Home", to: "/" },
+    { label: "Addresses", to: "/address" },
+    { label: isEdit ? "Edit address" : "Add address" },
+  ];
 
-  if (isLoading) {
+  if (loading) return <main className="page"><LoadingScreen message="Loading address" /></main>;
+
+  if (loadError) {
     return (
-      <div className="address-page-background">
-        <main className="address-container address-main-container">
-          <div className="address-page-header">
-            <h1 className="address-page-title">{isEditMode ? 'Edit Address' : 'Add New Address'}</h1>
-            <p>Loading address…</p>
+      <main className="page">
+        <div className="container container-narrow">
+          <Breadcrumbs items={crumbs} />
+          <div className="alert alert-error" role="alert">
+            <span className="grow">{loadError}</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReloadKey((key) => key + 1)}>
+              Retry
+            </button>
+            <Link to="/address" className="btn btn-ghost btn-sm">
+              Back
+            </Link>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
     );
   }
 
   return (
-    <div className="address-page-background">
-      <nav className="address-header-nav"></nav>
-
-      <main className="address-container address-main-container">
-        <div className="address-breadcrumb">
-          <Link to="/account">Account</Link><span>›</span>
-          <Link to="/address">Addresses</Link><span>›</span>
-          <span className="active">{isEditMode ? 'Edit' : 'Add New'}</span>
-        </div>
-
-        <div className="address-page-header">
-          <h1 className="address-page-title">{isEditMode ? 'Edit Address' : 'Add New Address'}</h1>
-          <p className="address-page-subtitle">
-            {isEditMode
-              ? 'Update the details below for your delivery address.'
-              : 'Fill in the details below to add a new delivery address.'}
-          </p>
-        </div>
-
-        <div className="address-progress-container">
-          <div className="address-progress-labels">
-            <span>Form Progress</span>
-            <span>{Math.round(progress)}% Complete</span>
-          </div>
-          <div className="address-progress-bar-outer">
-            <div className="address-progress-bar-inner" style={{ width: `${progress}%` }}></div>
+    <main className="page">
+      <div className="container container-narrow">
+        <Breadcrumbs items={crumbs} />
+        <div className="page-header">
+          <div>
+            <h1>{isEdit ? "Edit address" : "Add a new address"}</h1>
+            <p>Provide where we should deliver your orders.</p>
           </div>
         </div>
 
-        <div className="address-form-card">
-          <form onSubmit={handleSave} className="address-form">
-            <div className="address-form-field-wrapper">
-              <label htmlFor="country" className="address-static-label">Country *</label>
-              <select 
-                id="country" 
-                value={formData.country} 
-                onChange={handleChange} 
-                className="address-form-input address-form-select" 
-                required
+        <form className="card card-pad stack addr-form" onSubmit={handleSubmit} noValidate>
+          {formError && (
+            <div className="alert alert-error" role="alert">
+              <i className="fas fa-circle-exclamation" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="form-grid">
+            {field("country", "Country", { autoComplete: "country-name" }, true)}
+            {field("fullName", "Full name", { autoComplete: "name" })}
+            {field("mobile", "Mobile number", {
+              type: "tel",
+              inputMode: "numeric",
+              autoComplete: "tel-national",
+              placeholder: "10-digit number",
+            })}
+            {field("pincode", "Pincode", {
+              inputMode: "numeric",
+              autoComplete: "postal-code",
+              placeholder: "6-digit pincode",
+            })}
+            {field("house", "Flat, house no., building", { autoComplete: "address-line1" })}
+            {field("area", "Area, street, village", { autoComplete: "address-line2" }, true)}
+            {field("city", "Town / city", { autoComplete: "address-level2" })}
+
+            <div className="field">
+              <label className="label" htmlFor="state">
+                State <span className="req" aria-hidden="true">*</span>
+              </label>
+              <select
+                id="state"
+                name="state"
+                className={`select ${errors.state ? "is-invalid" : ""}`}
+                value={form.state}
+                onChange={handleChange}
+                autoComplete="address-level1"
+                aria-invalid={Boolean(errors.state)}
+                aria-describedby={errors.state ? "state-error" : undefined}
               >
-                <option value="IN">India</option>
-                <option value="US">United States</option>
-                <option value="CA">Canada</option>
+                <option value="">Select a state</option>
+                {INDIAN_STATES.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
               </select>
-              <div className="address-select-arrow"></div>
-            </div>
-
-            <FormField 
-              id="fullName" 
-              label="Full Name *" 
-              value={formData.fullName} 
-              onChange={handleChange} 
-              isFocused={focusedField === 'fullName'} 
-              onFocus={setFocusedField} 
-              onBlur={() => setFocusedField(null)} 
-              type="text" 
-              required 
-            />
-            
-            <FormField 
-              id="mobile" 
-              label="Mobile Number *" 
-              value={formData.mobile} 
-              onChange={handleChange} 
-              isFocused={focusedField === 'mobile'} 
-              onFocus={setFocusedField} 
-              onBlur={() => setFocusedField(null)} 
-              type="tel" 
-              maxLength="10" 
-              required 
-            />
-            
-            <FormField 
-              id="house" 
-              label="House/Building *" 
-              value={formData.house} 
-              onChange={handleChange} 
-              isFocused={focusedField === 'house'} 
-              onFocus={setFocusedField} 
-              onBlur={() => setFocusedField(null)} 
-              type="text" 
-              required 
-            />
-            
-            <FormField 
-              id="area" 
-              label="Area/Street *" 
-              value={formData.area} 
-              onChange={handleChange} 
-              isFocused={focusedField === 'area'} 
-              onFocus={setFocusedField} 
-              onBlur={() => setFocusedField(null)} 
-              type="text" 
-              required 
-            />
-
-            <div className="address-form-grid">
-              <FormField 
-                id="pincode" 
-                label="Pincode *" 
-                value={formData.pincode} 
-                onChange={handleChange} 
-                isFocused={focusedField === 'pincode'} 
-                onFocus={setFocusedField} 
-                onBlur={handlePincodeBlur} 
-                type="text" 
-                required 
-              />
-              <FormField 
-                id="city" 
-                label="Town/City *" 
-                value={formData.city} 
-                onChange={handleChange} 
-                isFocused={focusedField === 'city'} 
-                onFocus={setFocusedField} 
-                onBlur={() => setFocusedField(null)} 
-                type="text" 
-                required 
-              />
-            </div>
-
-            <FormField 
-              id="state" 
-              label="State *" 
-              value={formData.state} 
-              onChange={handleChange} 
-              isFocused={focusedField === 'state'} 
-              onFocus={setFocusedField} 
-              onBlur={() => setFocusedField(null)} 
-              type="text" 
-              required 
-            />
-
-            <div className="address-checkbox-wrapper">
-              <input 
-                type="checkbox" 
-                id="makeDefault" 
-                checked={formData.makeDefault} 
-                onChange={handleChange} 
-                className="address-form-checkbox" 
-              />
-              <label htmlFor="makeDefault">Make this default</label>
-            </div>
-
-            <div className="address-form-actions">
-              <button type="submit" className="address-btn address-btn-primary" disabled={isSubmitting}>
-                {isSubmitting ? <div className="address-spinner"></div> : '✔'}
-                <span>
-                  {isSubmitting 
-                    ? (isEditMode ? 'Updating...' : 'Saving...') 
-                    : (isEditMode ? 'Update Address' : 'Save Address')
-                  }
+              {errors.state && (
+                <span id="state-error" className="field-error" role="alert">
+                  {errors.state}
                 </span>
-              </button>
-              {!isEditMode && (
-                <button type="button" onClick={saveDraft} className="address-btn address-btn-secondary">
-                  <span>Save Draft</span>
-                </button>
               )}
-              <button type="button" onClick={goBack} className="address-btn address-btn-tertiary">
-                Cancel
-              </button>
             </div>
-          </form>
-        </div>
 
-        <div className="address-info-box"></div>
-      </main>
-    </div>
+            {field("location", "Landmark (optional)", { placeholder: "Near a well-known place" }, true)}
+          </div>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              name="makeDefault"
+              checked={form.makeDefault}
+              onChange={handleChange}
+              disabled={lockDefault}
+            />
+            Make this my default address
+          </label>
+
+          <div className="acc-actions">
+            <Link to={location.state?.from || "/address"} className="btn btn-secondary">
+              Cancel
+            </Link>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? <span className="spinner" aria-hidden="true" /> : null}
+              {saving ? "Saving" : isEdit ? "Save changes" : "Save address"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
   );
 };
 

@@ -1,256 +1,129 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext.jsx';
-import { loginAPI } from '../../services/api.js';
-import '../../styles/signin.css';
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { loginAPI } from "../../services/api.js";
+import AuthLayout from "./AuthLayout.jsx";
+import PasswordField from "./PasswordField.jsx";
+import { useAuthSuccess } from "./useAuthSuccess.js";
+import { EMAIL_REGEX, hasErrors } from "./validators.js";
 
-const DEMO_ACCOUNT = { email: 'buyer@demo.bigzone.dev', password: 'Demo@1234' };
-
-const AlertMessage = ({ message, type = 'error' }) => {
-  if (!message) return null;
-
-  return (
-    <div className={`alert-message ${type}`} role="alert" aria-live="polite">
-      {message}
-    </div>
-  );
-};
+const DEMO_ACCOUNT = { email: "buyer@demo.bigzone.dev", password: "Demo@1234" };
 
 const SignIn = () => {
-  const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const onAuthSuccess = useAuthSuccess();
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    rememberMe: false,
-  });
-
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      const redirectPath = sessionStorage.getItem('redirectAfterLogin');
-      sessionStorage.removeItem('redirectAfterLogin');
-      navigate(redirectPath || '/', { replace: true });
-    }
-  }, [isAuthenticated, navigate]);
-
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value,
-    }));
-
-    if (error) setError('');
-    if (success) setSuccess('');
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormError("");
   };
 
-  const togglePasswordVisibility = () => {
-    setShowPassword((prev) => !prev);
+  const validate = () => {
+    const next = {};
+    if (!form.email.trim()) next.email = "Enter your email address.";
+    else if (!EMAIL_REGEX.test(form.email.trim())) next.email = "Enter a valid email address.";
+    if (!form.password) next.password = "Enter your password.";
+    return next;
   };
 
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const next = validate();
+    setErrors(next);
+    if (hasErrors(next)) return;
 
-    if (!formData.email.trim() || !formData.password.trim()) {
-      setError('Please fill in all fields.');
-      return;
-    }
-
-    setIsLoading(true);
-
+    setSubmitting(true);
+    setFormError("");
     try {
-      const data = await loginAPI({
-        email: formData.email,
-        password: formData.password,
-      });
-
-      if (data?.success) {
-        setSuccess('Login successful! Redirecting...');
-        login(data.user);
-      } else {
-        setError(data?.message || 'Login failed.');
-      }
-    } catch (err) {
-      setError(err.message || 'An unexpected error occurred.');
-    } finally {
-      setIsLoading(false);
+      const data = await loginAPI({ email: form.email.trim(), password: form.password });
+      onAuthSuccess(data.user);
+    } catch (error) {
+      setFormError(error.message || "Could not sign you in. Please try again.");
+      setSubmitting(false);
     }
   };
 
-  const fillDemoCredentials = () => {
-    setFormData({
-      email: DEMO_ACCOUNT.email,
-      password: DEMO_ACCOUNT.password,
-      rememberMe: false,
-    });
-    setError('');
-    setSuccess('');
+  const fillDemo = () => {
+    setForm(DEMO_ACCOUNT);
+    setErrors({});
+    setFormError("");
   };
 
   return (
-    <div className="signin-page">
-      <header className="signin-header">
-        <div className="signin-container signin-header-content">
-          <div className="signin-header-left">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="back-button"
-              aria-label="Go back"
-            >
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
-            </button>
+    <AuthLayout>
+      <div className="auth-head">
+        <h1>Welcome back</h1>
+        <p>Sign in to continue to your BIGZONE account.</p>
+      </div>
 
-            <h1 className="logo-title">BIGZONE</h1>
+      <form className="stack" onSubmit={handleSubmit} noValidate>
+        {formError && (
+          <div className="alert alert-error" role="alert">
+            <i className="fas fa-circle-exclamation" aria-hidden="true" />
+            <span>{formError}</span>
           </div>
+        )}
 
-          <div className="signin-header-right">
-            <span>New to BIGZONE?</span>
-            <button
-              type="button"
-              onClick={() => navigate('/register')}
-              className="create-account-button"
-            >
-              Create Account
-            </button>
-          </div>
+        <div className="field">
+          <label className="label" htmlFor="email">
+            Email address <span className="req" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            className={`input ${errors.email ? "is-invalid" : ""}`}
+            value={form.email}
+            onChange={handleChange}
+            autoComplete="email"
+            placeholder="you@example.com"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "email-error" : undefined}
+          />
+          {errors.email && (
+            <span id="email-error" className="field-error" role="alert">
+              {errors.email}
+            </span>
+          )}
         </div>
-      </header>
 
-      <main className="signin-main">
-        <section className="signin-container signin-layout">
-          <div className="signin-copy-panel">
-            <span className="signin-badge">Welcome back</span>
-            <h2>Sign in and continue your shopping journey</h2>
-            <p>
-              Access your account, manage orders, check your wishlist, and enjoy
-              a secure login experience.
-            </p>
+        <PasswordField
+          id="password"
+          label="Password"
+          value={form.password}
+          onChange={handleChange}
+          error={errors.password}
+          autoComplete="current-password"
+        />
 
-            <ul className="signin-points">
-              <li>Fast and secure access</li>
-              <li>Track orders and saved items</li>
-              <li>Simple demo credentials for testing</li>
-            </ul>
-          </div>
+        <div className="auth-row">
+          <span />
+          <Link to="/forgot-password">Forgot password?</Link>
+        </div>
 
-          <div className="signin-form-card">
-            <div className="welcome-message">
-              <h3>Sign In</h3>
-              <p>Enter your details to access your BIGZONE account.</p>
-            </div>
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
+          {submitting ? <span className="spinner" aria-hidden="true" /> : null}
+          {submitting ? "Signing in" : "Sign in"}
+        </button>
+      </form>
 
-            <div className="secure-signin-indicator">
-              <span className="indicator-dot" />
-              <span className="indicator-text">Secure Sign In</span>
-            </div>
+      {import.meta.env.DEV && (
+        <div className="auth-demo">
+          <button type="button" className="btn btn-soft btn-sm" onClick={fillDemo}>
+            <i className="fas fa-wand-magic-sparkles" aria-hidden="true" />
+            Use demo account ({DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password})
+          </button>
+        </div>
+      )}
 
-            <AlertMessage message={error} type="error" />
-            <AlertMessage message={success} type="success" />
-
-            <form onSubmit={handleLoginSubmit} className="login-form" noValidate>
-              <div className="form-group">
-                <label htmlFor="email" className="form-label">
-                  Email Address
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  className="input-field"
-                  placeholder="your@email.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  disabled={isLoading}
-                  autoComplete="email"
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="password" className="form-label">
-                  Password
-                </label>
-                <div className="password-wrapper">
-                  <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    className="input-field password-input"
-                    placeholder="Enter your password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    disabled={isLoading}
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={togglePasswordVisibility}
-                    className="password-toggle-button"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-options">
-                <label className="remember-me">
-                  <input
-                    type="checkbox"
-                    name="rememberMe"
-                    checked={formData.rememberMe}
-                    onChange={handleChange}
-                    disabled={isLoading}
-                  />
-                  <span>Remember me</span>
-                </label>
-
-                <Link to="/forgot-password" className="forgot-password-button">
-                  Forgot password?
-                </Link>
-              </div>
-
-              <button type="submit" className="submit-button" disabled={isLoading}>
-                {isLoading ? 'Signing In...' : 'Sign In to BIGZONE'}
-              </button>
-            </form>
-
-            <button
-              type="button"
-              onClick={fillDemoCredentials}
-              className="quick-access-box"
-            >
-              <div className="quick-access-content">
-                <p>Quick Demo Access</p>
-                <div className="quick-access-creds">
-                  <span>Email: {DEMO_ACCOUNT.email}</span>
-                  <span>Password: {DEMO_ACCOUNT.password}</span>
-                </div>
-              </div>
-            </button>
-          </div>
-        </section>
-      </main>
-    </div>
+      <p className="auth-foot">
+        New to BIGZONE? <Link to="/register">Create an account</Link>
+      </p>
+    </AuthLayout>
   );
 };
 

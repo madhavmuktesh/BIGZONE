@@ -1,91 +1,94 @@
-import React, { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { API_BASE_URL } from "../../config.js";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { apiRequest } from "../../services/api.js";
+import AuthLayout from "./AuthLayout.jsx";
+import PasswordField from "./PasswordField.jsx";
+import { useAuthSuccess } from "./useAuthSuccess.js";
+import { hasErrors } from "./validators.js";
 
 const ResetPassword = () => {
-    const { token } = useParams(); 
-    const navigate = useNavigate();
-    
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [loading, setLoading] = useState(false);
+  const { token } = useParams();
+  const onAuthSuccess = useAuthSuccess();
+  const [form, setForm] = useState({ password: "", confirmPassword: "" });
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        
-        if (password.length < 6) {
-            return toast.error("Password must be at least 6 characters");
-        }
-        if (password !== confirmPassword) {
-            return toast.error("Passwords do not match!");
-        }
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormError("");
+  };
 
-        setLoading(true);
-        try {
-            const response = await fetch(`${API_BASE_URL}/users/reset-password/${token}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ password })
-            });
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const next = {};
+    if (form.password.length < 6) next.password = "Password must be at least 6 characters.";
+    if (form.confirmPassword !== form.password) next.confirmPassword = "Passwords do not match.";
+    setErrors(next);
+    if (hasErrors(next)) return;
 
-            const data = await response.json();
+    setSubmitting(true);
+    setFormError("");
+    try {
+      const data = await apiRequest(`/users/reset-password/${encodeURIComponent(token)}`, {
+        method: "POST",
+        body: { password: form.password },
+      });
+      onAuthSuccess(data.user);
+    } catch (error) {
+      setFormError(error.message || "Could not reset your password.");
+      setSubmitting(false);
+    }
+  };
 
-            if (response.ok && data.success) {
-                toast.success("Password reset successfully!");
-                setTimeout(() => {
-                    navigate('/login');
-                }, 2000);
-            } else {
-                throw new Error(data.message || "Invalid or expired token");
-            }
-        } catch (error) {
-            toast.error(error.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+  return (
+    <AuthLayout>
+      <div className="auth-head">
+        <h1>Set a new password</h1>
+        <p>Choose a new password for your account. You will be signed in right after.</p>
+      </div>
 
-    return (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
-            <div style={{ maxWidth: '400px', width: '100%', padding: '30px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', borderRadius: '8px', backgroundColor: '#fff' }}>
-                <h2 style={{ textAlign: 'center', marginBottom: '20px' }}>Create New Password</h2>
-                
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                    <input
-                        type="password"
-                        placeholder="New Password (min 6 characters)"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        style={{ padding: '12px', borderRadius: '4px', border: '1px solid #ccc', width: '100%' }}
-                    />
-                    <input
-                        type="password"
-                        placeholder="Confirm New Password"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        required
-                        style={{ padding: '12px', borderRadius: '4px', border: '1px solid #ccc', width: '100%' }}
-                    />
-                    <button 
-                        type="submit" 
-                        disabled={loading}
-                        className="btn btn-primary"
-                        style={{ padding: '12px', cursor: loading ? 'not-allowed' : 'pointer', marginTop: '10px' }}
-                    >
-                        {loading ? 'Resetting...' : 'Reset Password'}
-                    </button>
-                </form>
-                
-                <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                    <Link to="/login" style={{ color: '#0066cc', textDecoration: 'none' }}>Back to Sign In</Link>
-                </div>
-            </div>
-        </div>
-    );
+      <form className="stack" onSubmit={handleSubmit} noValidate>
+        {formError && (
+          <div className="alert alert-error" role="alert">
+            <i className="fas fa-circle-exclamation" aria-hidden="true" />
+            <span>
+              {formError} <Link to="/forgot-password">Request a new link</Link>
+            </span>
+          </div>
+        )}
+
+        <PasswordField
+          id="password"
+          label="New password"
+          value={form.password}
+          onChange={handleChange}
+          error={errors.password}
+          autoComplete="new-password"
+          help="At least 6 characters."
+        />
+        <PasswordField
+          id="confirmPassword"
+          label="Confirm new password"
+          value={form.confirmPassword}
+          onChange={handleChange}
+          error={errors.confirmPassword}
+          autoComplete="new-password"
+        />
+
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
+          {submitting ? <span className="spinner" aria-hidden="true" /> : null}
+          {submitting ? "Saving" : "Reset password"}
+        </button>
+      </form>
+
+      <p className="auth-foot">
+        <Link to="/login">Back to sign in</Link>
+      </p>
+    </AuthLayout>
+  );
 };
 
 export default ResetPassword;

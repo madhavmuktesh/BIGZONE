@@ -1,250 +1,188 @@
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import "../../styles/RegisterPage.css";
-import { API_BASE_URL } from "../../config.js";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { registerAPI } from "../../services/api.js";
+import AuthLayout from "./AuthLayout.jsx";
+import PasswordField from "./PasswordField.jsx";
+import { useAuthSuccess } from "./useAuthSuccess.js";
+import { EMAIL_REGEX, PHONE_REGEX, passwordStrength, hasErrors } from "./validators.js";
 
-const schema = z.object({
-  fullname: z.string().trim().min(1, "Full name is required."),
-  email: z
-    .string()
-    .trim()
-    .min(1, "Email is required.")
-    .email("Please provide a valid email address."),
-  phoneNumber: z
-    .string()
-    .trim()
-    .regex(/^\d{10}$/, "Please provide a valid 10-digit phone number."),
-  password: z.string().min(6, "Password must be at least 6 characters long."),
-  role: z.enum(["user", "seller"]).default("user"),
-});
+const ROLES = [
+  { value: "user", icon: "fa-bag-shopping", title: "Buyer", text: "Shop products and track orders" },
+  { value: "seller", icon: "fa-store", title: "Seller", text: "List and sell your own products" },
+];
 
-export default function RegisterPage() {
-  const navigate = useNavigate();
-  const [showPassword, setShowPassword] = useState(false);
-  const [serverMessage, setServerMessage] = useState("");
-  const [serverMessageType, setServerMessageType] = useState("info");
+const INITIAL = { fullname: "", email: "", phoneNumber: "", password: "", confirmPassword: "", role: "user" };
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-    setError,
-    reset,
-  } = useForm({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      fullname: "",
-      email: "",
-      phoneNumber: "",
-      password: "",
-      role: "user",
-    },
-  });
+const validate = (form) => {
+  const errors = {};
+  if (!form.fullname.trim()) errors.fullname = "Enter your full name.";
+  if (!form.email.trim()) errors.email = "Enter your email address.";
+  else if (!EMAIL_REGEX.test(form.email.trim())) errors.email = "Enter a valid email address.";
+  if (!form.phoneNumber) errors.phoneNumber = "Enter your phone number.";
+  else if (!PHONE_REGEX.test(form.phoneNumber)) errors.phoneNumber = "Phone number must be exactly 10 digits.";
+  if (!form.password) errors.password = "Create a password.";
+  else if (form.password.length < 6) errors.password = "Password must be at least 6 characters.";
+  if (!form.confirmPassword) errors.confirmPassword = "Confirm your password.";
+  else if (form.confirmPassword !== form.password) errors.confirmPassword = "Passwords do not match.";
+  return errors;
+};
 
-  const onSubmit = async (values) => {
-    setServerMessage("");
-    setServerMessageType("info");
+const RegisterPage = () => {
+  const onAuthSuccess = useAuthSuccess();
+  const [form, setForm] = useState(INITIAL);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
+  const strength = passwordStrength(form.password);
+
+  const handleChange = (event) => {
+    const { name } = event.target;
+    const value = name === "phoneNumber" ? event.target.value.replace(/\D/g, "").slice(0, 10) : event.target.value;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+    setFormError("");
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const next = validate(form);
+    setErrors(next);
+    if (hasErrors(next)) return;
+
+    setSubmitting(true);
+    setFormError("");
     try {
-      const res = await fetch(`${API_BASE_URL}/users/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(values),
+      const data = await registerAPI({
+        fullname: form.fullname.trim(),
+        email: form.email.trim(),
+        phoneNumber: form.phoneNumber,
+        password: form.password,
+        role: form.role,
       });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        if (res.status === 400) {
-          setServerMessage(data.message || "Invalid input.");
-          setServerMessageType("error");
-        } else if (res.status === 409) {
-          const msg = (data?.message || "").toLowerCase();
-
-          if (msg.includes("email")) {
-            setError("email", { type: "server", message: data.message });
-          } else if (msg.includes("phone")) {
-            setError("phoneNumber", { type: "server", message: data.message });
-          } else {
-            setServerMessage(data.message || "Account already exists.");
-            setServerMessageType("error");
-          }
-        } else {
-          setServerMessage(data.message || "Registration failed. Please try again.");
-          setServerMessageType("error");
-        }
-        return;
-      }
-
-      setServerMessage(data.message || "Account created successfully.");
-      setServerMessageType("success");
-      reset();
-
-      setTimeout(() => {
-        navigate("/login");
-      }, 1200);
-    } catch {
-      setServerMessage("Network error. Please try again.");
-      setServerMessageType("error");
+      onAuthSuccess(data.user);
+    } catch (error) {
+      setFormError(error.message || "Could not create your account. Please try again.");
+      setSubmitting(false);
     }
   };
 
-  return (
-    <div className="register-page">
-      <header className="signin-header">
-        <div className="signin-container signin-header-content">
-          <div className="signin-header-left">
-            <button
-              type="button"
-              onClick={() => window.history.back()}
-              className="back-button"
-              aria-label="Go back"
-            >
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-
-            <h1 className="logo-title">BIGZONE</h1>
-          </div>
-
-          <div className="signin-header-right">
-            <span>New to BIGZONE?</span>
-            <button
-              type="button"
-              onClick={() => navigate('/register')}
-              className="create-account-button"
-            >
-              Create Account
-            </button>
-          </div>
-        </div>
-      </header>
-      <div className="register-shell">
-        <div className="register-panel register-panel-brand">
-          <div className="brand-badge">Join us</div>
-          <h1 className="brand-title">Create your account</h1>
-          <p className="brand-copy">
-            Start shopping, manage orders, save your wishlist, and access your account securely.
-          </p>
-
-          <ul className="brand-points">
-            <li>Fast sign up experience</li>
-            <li>Client-side validation with clear feedback</li>
-            <li>Secure session handling with backend cookies</li>
-          </ul>
-        </div>
-
-        <div className="register-panel register-panel-form">
-          <div className="form-header">
-            <h2>Sign up</h2>
-            <p>Enter your details to create a new account.</p>
-          </div>
-
-          {serverMessage ? (
-            <div className={`server-message ${serverMessageType}`}>
-              {serverMessage}
-            </div>
-          ) : null}
-
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="register-form">
-            <div className="form-group">
-              <label htmlFor="fullname" className="form-label">
-                Full name
-              </label>
-              <input
-                id="fullname"
-                type="text"
-                placeholder="Enter your full name"
-                className={`form-input ${errors.fullname ? "input-error" : ""}`}
-                {...register("fullname")}
-              />
-              {errors.fullname && <p className="form-error">{errors.fullname.message}</p>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="email" className="form-label">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                placeholder="Enter your email"
-                className={`form-input ${errors.email ? "input-error" : ""}`}
-                {...register("email")}
-              />
-              {errors.email && <p className="form-error">{errors.email.message}</p>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="phoneNumber" className="form-label">
-                Phone number
-              </label>
-              <input
-                id="phoneNumber"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                placeholder="Enter 10-digit phone number"
-                className={`form-input ${errors.phoneNumber ? "input-error" : ""}`}
-                {...register("phoneNumber")}
-              />
-              {errors.phoneNumber && <p className="form-error">{errors.phoneNumber.message}</p>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="password" className="form-label">
-                Password
-              </label>
-              <div className={`password-field ${errors.password ? "input-error-wrap" : ""}`}>
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Create a password"
-                  className="form-input password-input"
-                  {...register("password")}
-                />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-              {errors.password && <p className="form-error">{errors.password.message}</p>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="role" className="form-label">
-                Role
-              </label>
-              <select
-                id="role"
-                className="form-input form-select"
-                {...register("role")}
-              >
-                <option value="user">User</option>
-                <option value="seller">Seller</option>
-              </select>
-            </div>
-
-            <button type="submit" disabled={isSubmitting} className="submit-btn">
-              {isSubmitting ? "Creating..." : "Create account"}
-            </button>
-          </form>
-
-          <p className="form-helper">
-            Already have an account? <Link to="/login">Sign in</Link>
-          </p>
-        </div>
-      </div>
+  const textField = (name, label, inputProps, span = false) => (
+    <div className={`field ${span ? "span-2" : ""}`}>
+      <label className="label" htmlFor={name}>
+        {label} <span className="req" aria-hidden="true">*</span>
+      </label>
+      <input
+        id={name}
+        name={name}
+        className={`input ${errors[name] ? "is-invalid" : ""}`}
+        value={form[name]}
+        onChange={handleChange}
+        aria-invalid={Boolean(errors[name])}
+        aria-describedby={errors[name] ? `${name}-error` : undefined}
+        {...inputProps}
+      />
+      {errors[name] && (
+        <span id={`${name}-error`} className="field-error" role="alert">
+          {errors[name]}
+        </span>
+      )}
     </div>
   );
-}
+
+  return (
+    <AuthLayout wide>
+      <div className="auth-head">
+        <h1>Create your account</h1>
+        <p>Join BIGZONE to shop eco-friendly products or start selling.</p>
+      </div>
+
+      <form className="stack" onSubmit={handleSubmit} noValidate>
+        {formError && (
+          <div className="alert alert-error" role="alert">
+            <i className="fas fa-circle-exclamation" aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label" style={{ marginBottom: 6 }}>I want to</legend>
+          <div className="auth-roles">
+            {ROLES.map((role) => (
+              <label key={role.value} className="auth-role">
+                <input
+                  type="radio"
+                  name="role"
+                  value={role.value}
+                  checked={form.role === role.value}
+                  onChange={handleChange}
+                />
+                <i className={`fas ${role.icon}`} aria-hidden="true" />
+                <div>
+                  <strong>{role.title}</strong>
+                  <span>{role.text}</span>
+                </div>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="form-grid">
+          {textField("fullname", "Full name", { type: "text", autoComplete: "name" }, true)}
+          {textField("email", "Email address", {
+            type: "email",
+            autoComplete: "email",
+            placeholder: "you@example.com",
+          })}
+          {textField("phoneNumber", "Phone number", {
+            type: "tel",
+            inputMode: "numeric",
+            autoComplete: "tel-national",
+            placeholder: "10-digit number",
+            maxLength: 10,
+          })}
+          <PasswordField
+            id="password"
+            label="Password"
+            value={form.password}
+            onChange={handleChange}
+            error={errors.password}
+            autoComplete="new-password"
+            help={form.password ? undefined : "At least 6 characters."}
+          >
+            {form.password && (
+              <div className="auth-strength" data-level={strength.level} aria-live="polite">
+                <div className="auth-strength-bar" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <span className="auth-strength-label">{strength.label}</span>
+              </div>
+            )}
+          </PasswordField>
+          <PasswordField
+            id="confirmPassword"
+            label="Confirm password"
+            value={form.confirmPassword}
+            onChange={handleChange}
+            error={errors.confirmPassword}
+            autoComplete="new-password"
+          />
+        </div>
+
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
+          {submitting ? <span className="spinner" aria-hidden="true" /> : null}
+          {submitting ? "Creating account" : "Create account"}
+        </button>
+      </form>
+
+      <p className="auth-foot">
+        Already have an account? <Link to="/login">Sign in</Link>
+      </p>
+    </AuthLayout>
+  );
+};
+
+export default RegisterPage;

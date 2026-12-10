@@ -1,381 +1,237 @@
-import React, { useState, useMemo } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import '../../styles/profilepage.css';
-import { useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { API_BASE_URL } from "../../config.js";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { apiRequest } from "../../services/api.js";
+import Breadcrumbs from "../../components/ui/Breadcrumbs.jsx";
+import { addressLines } from "../addressData.js";
+import ChangePasswordForm from "./ChangePasswordForm.jsx";
+import DeleteAccountModal from "./DeleteAccountModal.jsx";
+import "../../styles/account.css";
 
-const EcoScoreBadge = ({ score }) => {
-  const getColor = (s) => {
-    if (s >= 70) return '#01696f';
-    if (s >= 40) return '#d19900';
-    return '#964219';
-  };
+const ROLE_LABELS = { user: "Buyer", seller: "Seller", admin: "Admin" };
 
-  const getLabel = (s) => {
-    if (s >= 70) return 'Eco Champion 🌿';
-    if (s >= 40) return 'Green Aware 🌱';
-    return 'Getting Started 🌍';
-  };
+const formatMonthYear = (value) =>
+  value ? new Date(value).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : null;
 
-  const radius = 36;
-  const circumference = 2 * Math.PI * radius;
-  const progress = Math.min(100, Math.max(0, score));
-  const strokeDashoffset = circumference - (progress / 100) * circumference;
-  const color = getColor(score);
+const EcoImpact = ({ stats }) => {
+  const count = stats?.ecoOrderCount || 0;
+  const score = stats?.totalEcoScore || 0;
+  const co2 = stats?.totalCo2SavedKg || 0;
+
+  if (count === 0) {
+    return (
+      <p className="muted">
+        You have no eco-rated orders yet. Order products with an eco score to start tracking the CO2 you save.
+      </p>
+    );
+  }
+
+  const average = (score / count).toFixed(1);
+  const items = [
+    { value: co2.toFixed(1), label: "kg CO2 saved" },
+    { value: count, label: "Eco orders" },
+    { value: score, label: "Total eco score" },
+    { value: average, label: "Average eco score" },
+  ];
 
   return (
-    <div className="eco-badge-wrapper">
-      <svg width="100" height="100" viewBox="0 0 100 100">
-        <circle
-          cx="50" cy="50" r={radius}
-          fill="none"
-          stroke="var(--color-surface-offset)"
-          strokeWidth="8"
-        />
-        <circle
-          cx="50" cy="50" r={radius}
-          fill="none"
-          stroke={color}
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={strokeDashoffset}
-          transform="rotate(-90 50 50)"
-          style={{ transition: 'stroke-dashoffset 1s ease' }}
-        />
-        <text x="50" y="46" textAnchor="middle" fontSize="18" fontWeight="700" fill={color}>
-          {progress}
-        </text>
-        <text x="50" y="60" textAnchor="middle" fontSize="9" fill="var(--color-text-muted)">
-          ECO SCORE
-        </text>
-      </svg>
-      <span className="eco-badge-label" style={{ color }}>{getLabel(score)}</span>
+    <div className="acc-stats">
+      {items.map((item) => (
+        <div key={item.label} className="acc-stat">
+          <div className="acc-stat-value">{item.value}</div>
+          <div className="acc-stat-label">{item.label}</div>
+        </div>
+      ))}
     </div>
   );
 };
 
-const ActionTile = ({ tone = 'primary', title, description, onClick, icon, disabled = false }) => (
-  <button
-    type="button"
-    className={`setting-card setting-card-button ${disabled ? 'is-disabled' : ''}`}
-    onClick={onClick}
-    disabled={disabled}
-  >
-    <div className="setting-card-content">
-      <div className={`setting-icon-wrapper ${tone}`}>
-        <svg className="setting-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          {icon}
-        </svg>
+const DefaultAddress = ({ state, onRetry }) => {
+  if (state.loading) {
+    return (
+      <div aria-busy="true">
+        <div className="skeleton skeleton-line short" />
+        <div className="skeleton skeleton-line" />
+        <div className="skeleton skeleton-line short" />
       </div>
-      <div className="setting-text">
-        <h4>{title}</h4>
-        <p>{description}</p>
+    );
+  }
+
+  if (state.error) {
+    return (
+      <div className="alert alert-error" role="alert">
+        <span className="grow">{state.error}</span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
+          Retry
+        </button>
       </div>
-      <svg className="setting-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-      </svg>
+    );
+  }
+
+  if (!state.address) {
+    return (
+      <div className="stack-sm">
+        <p className="muted">You have not saved a delivery address yet.</p>
+        <div>
+          <Link to="/addaddress" className="btn btn-soft btn-sm">
+            <i className="fas fa-plus" aria-hidden="true" /> Add address
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const { address } = state;
+  return (
+    <div className="acc-address">
+      <strong>{address.fullName}</strong>
+      {addressLines(address).map((line) => (
+        <div key={line}>{line}</div>
+      ))}
+      <div className="muted">Phone: {address.mobile}</div>
     </div>
-  </button>
-);
+  );
+};
 
 const ProfilePage = () => {
-  const { user, loading, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user, setUser } = useAuth();
+  const [addressState, setAddressState] = useState({ loading: true, error: "", address: null });
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const [isEditing, setIsEditing] = useState(false);
-  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' });
-  const [deletePassword, setDeletePassword] = useState('');
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
-
-  const initials = useMemo(() => {
-    return user?.fullname
-      ? user.fullname.split(' ').map((n) => n[0]).join('').toUpperCase()
-      : 'U';
-  }, [user]);
-
-  const ecoStats = useMemo(() => ({
-    totalEcoScore: user?.ecoStats?.totalEcoScore || 0,
-    totalCo2SavedKg: user?.ecoStats?.totalCo2SavedKg || 0,
-    ecoOrderCount: user?.ecoStats?.ecoOrderCount || 0,
-    avgEcoScore: user?.ecoStats?.ecoOrderCount > 0
-      ? Math.round((user.ecoStats.totalEcoScore / user.ecoStats.ecoOrderCount))
-      : 0,
-  }), [user?.ecoStats]);
-
-  const primaryAddress = user?.profile?.address?.[0] || null;
-
-  const handleEditProfileClick = () => {
-    if (isEditing) return;
-    setIsEditing(true);
-    navigate('/editprofile');
-  };
-
-  const handleActionClick = (page) => navigate(`/${page}`);
-
-  const handlePasswordChange = async (e) => {
-    e.preventDefault();
-    setIsUpdatingPassword(true);
+  const loadAddress = useCallback(async () => {
+    setAddressState({ loading: true, error: "", address: null });
     try {
-      const res = await fetch(`${API_BASE_URL}/users/change-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(passwords),
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.message || 'Unable to update password');
-      toast.success('Password updated successfully');
-      setPasswords({ currentPassword: '', newPassword: '' });
-    } catch (err) {
-      toast.error(err.message || 'Failed to update password');
-    } finally {
-      setIsUpdatingPassword(false);
+      const data = await apiRequest("/addresses");
+      const list = data.addresses || [];
+      const address = list.find((item) => item.makeDefault) || list[0] || null;
+      setAddressState({ loading: false, error: "", address });
+    } catch (error) {
+      setAddressState({ loading: false, error: error.message || "Could not load your address.", address: null });
     }
-  };
+  }, []);
 
-  const handleDeleteAccount = async () => {
-    if (!deletePassword.trim()) { toast.error('Please enter your password'); return; }
-    if (!window.confirm('PERMANENT ACTION: Are you sure you want to delete your account?')) return;
-    setIsDeletingAccount(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/users/account`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: deletePassword }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || 'Deletion failed');
-      }
-      toast.success('Account deleted successfully');
-      await logout();
-      navigate('/');
-    } catch (err) {
-      toast.error(err.message || 'Failed to delete account');
-    } finally {
-      setIsDeletingAccount(false);
-    }
-  };
+  useEffect(() => {
+    loadAddress();
+  }, [loadAddress]);
 
-  if (loading) return <div className="loading-container">Loading profile...</div>;
-  if (!user) return <div className="loading-container">Please log in to view your profile.</div>;
+  useEffect(() => {
+    apiRequest("/users/profile")
+      .then((data) => data.user && setUser(data.user))
+      .catch(() => {});
+  }, [setUser]);
+
+  if (!user) return null;
+
+  const isSeller = user.role === "seller" || user.role === "admin";
+  const memberSince = formatMonthYear(user.createdAt);
+  const bio = user.profile?.bio;
+
+  const links = [
+    { to: "/orders", icon: "fa-box", label: "My orders" },
+    { to: "/address", icon: "fa-location-dot", label: "Manage addresses" },
+    ...(isSeller
+      ? [
+          { to: "/sellerdashboard", icon: "fa-chart-line", label: "Seller dashboard" },
+          { to: "/form", icon: "fa-circle-plus", label: "Sell a product" },
+        ]
+      : []),
+  ];
 
   return (
-    <div className="profile-body">
+    <main className="page">
+      <div className="container container-narrow">
+        <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "My profile" }]} />
 
-      <main className="main-container">
-        <section className="profile-hero card card-hover">
-          <div className="profile-hero-top">
-            <div className="profile-avatar-wrapper">
+        <section className="card card-pad" aria-labelledby="profile-name">
+          <div className="acc-hero">
+            <div className="avatar avatar-lg">
               {user.profilePhoto?.url ? (
-                <img src={user.profilePhoto.url} alt="Profile" className="profile-avatar-lg" />
+                <img src={user.profilePhoto.url} alt={`${user.fullname} profile`} />
               ) : (
-                <div className="profile-avatar-lg">{initials}</div>
-              )}
-              {user.isVerified && (
-                <div className="verified-badge">
-                  <svg className="verified-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
+                <span aria-hidden="true">{user.fullname?.charAt(0).toUpperCase()}</span>
               )}
             </div>
-
-            <div className="profile-summary">
-              <div className="profile-summary-head">
-                <div>
-                  <h1 className="profile-name">{user.fullname}</h1>
-                  <p className="profile-status">{user.role || 'Member'}</p>
-                  <p className="profile-email">{user.email}</p>
-                </div>
-                <div className="profile-actions">
-                  <button onClick={handleEditProfileClick} className="btn-primary" disabled={isEditing}>
-                    {isEditing ? 'Opening...' : 'Edit Profile'}
-                  </button>
-                  {user.role === 'seller' && (
-                    <button onClick={() => navigate('/sellerdashboard')} className="btn-secondary btn-seller">
-                      Manage My Inventory
-                    </button>
-                  )}
-                </div>
+            <div className="acc-hero-info">
+              <h1 id="profile-name">{user.fullname}</h1>
+              <div className="acc-hero-meta">
+                <span>{user.email}</span>
+                <span className="badge badge-primary">{ROLE_LABELS[user.role] || user.role}</span>
+                {memberSince && <span>Member since {memberSince}</span>}
               </div>
+              {bio && <p className="acc-bio">{bio}</p>}
+            </div>
+            <Link to="/editprofile" className="btn btn-secondary">
+              <i className="fas fa-pen" aria-hidden="true" /> Edit profile
+            </Link>
+          </div>
+        </section>
 
-              <div className="profile-details-grid">
-                <div className="detail-card">
-                  <span className="detail-label">Phone</span>
-                  <span className="detail-value">{user.phoneNumber || 'Not Provided'}</span>
-                </div>
-                <div className="detail-card">
-                  <span className="detail-label">Primary Address</span>
-                  <span className="detail-value">
-                    {primaryAddress
-                      ? `${primaryAddress.city || ''}${primaryAddress.city && primaryAddress.pincode ? ', ' : ''}${primaryAddress.pincode || ''}`
-                      : 'No address on file'}
+        <div className="grid grid-2 mt-4" style={{ alignItems: "start" }}>
+          <section className="card card-pad" aria-labelledby="eco-title">
+            <h2 id="eco-title" className="acc-title">
+              <i className="fas fa-leaf" aria-hidden="true" style={{ color: "var(--primary)" }} /> Your eco impact
+            </h2>
+            <EcoImpact stats={user.ecoStats} />
+          </section>
+
+          <section className="card card-pad" aria-labelledby="links-title">
+            <h2 id="links-title" className="acc-title">
+              Quick links
+            </h2>
+            <nav className="acc-links" aria-label="Account shortcuts">
+              {links.map((link) => (
+                <Link key={link.to} to={link.to} className="acc-link">
+                  <span className="acc-link-icon">
+                    <i className={`fas ${link.icon}`} aria-hidden="true" />
                   </span>
-                </div>
-                <div className="detail-card">
-                  <span className="detail-label">Verification</span>
-                  <span className="detail-value">
-                    {user.isVerified ? 'Verified Account' : 'Not Verified'}
-                  </span>
-                </div>
-              </div>
-            </div>
+                  {link.label}
+                  <i className="fas fa-chevron-right acc-link-chevron" aria-hidden="true" />
+                </Link>
+              ))}
+            </nav>
+          </section>
+        </div>
+
+        <section className="card card-pad mt-4" aria-labelledby="address-title">
+          <div className="row row-between row-wrap mb-4">
+            <h2 id="address-title" className="acc-title acc-title-flush">
+              Default delivery address
+            </h2>
+            <Link to="/address" className="link-arrow">
+              Manage addresses
+            </Link>
+          </div>
+          <DefaultAddress state={addressState} onRetry={loadAddress} />
+        </section>
+
+        <section className="card card-pad mt-4" aria-labelledby="password-title">
+          <h2 id="password-title" className="acc-title">
+            Change password
+          </h2>
+          <div style={{ maxWidth: 460 }}>
+            <ChangePasswordForm />
           </div>
         </section>
 
-        <section className="card card-hover eco-impact-card">
-          <h3 className="card-title">🌿 Your Eco Impact</h3>
-          <p className="section-copy">
-            Track the environmental impact of your eco-conscious purchases.
-          </p>
-
-          <div className="eco-impact-body">
-            <EcoScoreBadge score={ecoStats.avgEcoScore} />
-
-            <div className="eco-stats-grid">
-              <div className="eco-stat-item">
-                <span className="eco-stat-value" style={{ color: '#01696f' }}>
-                  {ecoStats.totalCo2SavedKg.toFixed(2)} kg
-                </span>
-                <span className="eco-stat-label">CO₂ Saved</span>
-              </div>
-
-              <div className="eco-stat-item">
-                <span className="eco-stat-value" style={{ color: '#437a22' }}>
-                  {ecoStats.ecoOrderCount}
-                </span>
-                <span className="eco-stat-label">Eco Orders</span>
-              </div>
-
-              <div className="eco-stat-item">
-                <span className="eco-stat-value" style={{ color: '#d19900' }}>
-                  {ecoStats.totalEcoScore}
-                </span>
-                <span className="eco-stat-label">Total Score Earned</span>
-              </div>
+        <section className="card card-pad acc-danger mt-4" aria-labelledby="danger-title">
+          <div className="row row-between row-wrap">
+            <div>
+              <h2 id="danger-title" className="acc-title acc-title-flush">
+                Delete account
+              </h2>
+              <p className="muted text-sm mt-1">
+                Permanently remove your account, addresses and cart. This cannot be undone.
+              </p>
             </div>
-          </div>
-
-          {ecoStats.ecoOrderCount === 0 && (
-            <p className="eco-empty-note">
-              No eco purchases yet. Browse the{' '}
-              <button className="eco-link-btn" onClick={() => navigate('/ecozone')}>
-                EcoZone
-              </button>{' '}
-              to start earning scores!
-            </p>
-          )}
-        </section>
-
-        <section className="profile-grid">
-          <div className="profile-column">
-            <div className="card card-hover">
-              <h3 className="card-title">Quick Actions</h3>
-              <div className="settings-grid">
-                <ActionTile
-                  tone="primary"
-                  title="My Orders"
-                  description="View and track all your orders"
-                  onClick={() => handleActionClick('orders')}
-                  icon={<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />}
-                />
-                <ActionTile
-                  tone="teal"
-                  title="Wishlist"
-                  description="View your saved items"
-                  onClick={() => handleActionClick('cart')}
-                  icon={<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />}
-                />
-              </div>
-            </div>
-
-            <div className="card card-hover">
-              <h3 className="card-title">Account Settings</h3>
-              <div className="settings-grid">
-                <ActionTile
-                  tone="primary"
-                  title="Address Book"
-                  description="Manage shipping and billing addresses"
-                  onClick={() => handleActionClick('address')}
-                  icon={<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />}
-                />
-                <ActionTile
-                  tone="teal"
-                  title="Payment Methods"
-                  description="Manage cards and payment options"
-                  onClick={() => handleActionClick('Payment Methods')}
-                  icon={<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="profile-column">
-            <div className="card card-hover">
-              <h3 className="card-title">Security</h3>
-              <p className="section-copy">Update your password to keep your account secure.</p>
-              <form onSubmit={handlePasswordChange} className="security-form">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="currentPassword">Current Password</label>
-                  <input
-                    id="currentPassword" type="password" className="form-input"
-                    value={passwords.currentPassword}
-                    onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="newPassword">New Password</label>
-                  <input
-                    id="newPassword" type="password" className="form-input"
-                    value={passwords.newPassword}
-                    onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-                    required
-                  />
-                </div>
-                <button type="submit" className="btn-secondary full-btn" disabled={isUpdatingPassword}>
-                  {isUpdatingPassword ? 'Updating...' : 'Update Password'}
-                </button>
-              </form>
-            </div>
-
-            <div className="card danger-card">
-              <h3 className="card-title danger-title">Danger Zone</h3>
-              <p className="section-copy">Deleting your account is permanent and cannot be undone.</p>
-              {!showDeleteConfirm ? (
-                <button type="button" onClick={() => setShowDeleteConfirm(true)} className="btn-danger">
-                  Delete Account
-                </button>
-              ) : (
-                <div className="delete-confirm-box">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="deletePassword">Confirm Password</label>
-                    <input
-                      id="deletePassword" type="password" className="form-input danger-input"
-                      value={deletePassword}
-                      onChange={(e) => setDeletePassword(e.target.value)}
-                    />
-                  </div>
-                  <div className="danger-actions">
-                    <button type="button" className="btn-outline"
-                      onClick={() => { setShowDeleteConfirm(false); setDeletePassword(''); }}>
-                      Cancel
-                    </button>
-                    <button type="button" onClick={handleDeleteAccount} className="btn-danger" disabled={isDeletingAccount}>
-                      {isDeletingAccount ? 'Deleting...' : 'Confirm Permanent Deletion'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <button type="button" className="btn btn-danger-outline" onClick={() => setDeleteOpen(true)}>
+              <i className="fas fa-trash" aria-hidden="true" /> Delete account
+            </button>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+
+      <DeleteAccountModal open={deleteOpen} onClose={() => setDeleteOpen(false)} />
+    </main>
   );
 };
 
