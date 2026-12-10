@@ -32,6 +32,11 @@ const EcohomePage = () => {
   };
 
   const featuredProducts = allProducts.slice(0, 10);
+  const averageScore = allProducts.length
+    ? Math.round(allProducts.reduce((sum, p) => sum + (p.ecoScore || 0), 0) / allProducts.length)
+    : 0;
+  const totalCo2 = allProducts.reduce((sum, p) => sum + (p.co2SavedKg || 0), 0);
+  const categoryCount = new Set(allProducts.map((p) => p.category)).size;
   const beautyProducts = allProducts.filter(p => p.category === 'Beauty').slice(0, 6);
   const homeProducts = allProducts.filter(p => p.category === 'Home & Kitchen').slice(0, 6);
   const electronicsProducts = allProducts.filter(p => p.category === 'Electronics').slice(0, 6);
@@ -90,38 +95,40 @@ const EcohomePage = () => {
           </div>
           <div className="benefit-card">
             <div className="benefit-icon">♻️</div>
-            <h3>Recyclable Packaging</h3>
-            <p>Minimal plastic, maximum recyclability in all our packaging solutions</p>
+            <h3>Less Waste</h3>
+            <p>Reusable and recyclable alternatives that replace single-use items</p>
           </div>
           <div className="benefit-card">
-            <div className="benefit-icon">🌍</div>
-            <h3>Carbon Neutral</h3>
-            <p>We offset our carbon footprint with every purchase you make</p>
+            <div className="benefit-icon">📊</div>
+            <h3>Transparent Scoring</h3>
+            <p>Every product gets an eco score and CO₂ estimate so you can compare before you buy</p>
           </div>
         </div>
       </section>
 
-      <section className="sustainability-stats">
-        <h2 className="section-title">Our Impact Together</h2>
-        <div className="stats-grid">
-          <div className="stat-item">
-            <div className="stat-number">25,000+</div>
-            <div className="stat-label">Plastic Items Avoided</div>
+      {allProducts.length > 0 && (
+        <section className="sustainability-stats">
+          <h2 className="section-title">ECOZONE at a Glance</h2>
+          <div className="stats-grid">
+            <div className="stat-item">
+              <div className="stat-number">{allProducts.length}</div>
+              <div className="stat-label">Eco-Rated Products</div>
+            </div>
+            <div className="stat-item">
+              <div className="stat-number">{averageScore}</div>
+              <div className="stat-label">Average Eco Score</div>
+            </div>
+            <div className="stat-item">
+              <div className="stat-number">{totalCo2.toFixed(0)} kg</div>
+              <div className="stat-label">CO₂ Savings Potential</div>
+            </div>
+            <div className="stat-item">
+              <div className="stat-number">{categoryCount}</div>
+              <div className="stat-label">Categories</div>
+            </div>
           </div>
-          <div className="stat-item">
-            <div className="stat-number">500+</div>
-            <div className="stat-label">Trees Saved</div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-number">10,000+</div>
-            <div className="stat-label">Happy Customers</div>
-          </div>
-          <div className="stat-item">
-            <div className="stat-number">100%</div>
-            <div className="stat-label">Carbon Neutral</div>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
     </main>
   );
 };
