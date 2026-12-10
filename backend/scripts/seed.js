@@ -20,7 +20,7 @@ import { nanoid } from "nanoid";
 
 const DEMO_DOMAIN = "demo.bigzone.dev";
 const DEMO_PASSWORD = "Demo@1234";
-const COUNTS = { sellers: 4, buyers: 14, reviewsPerProductMax: 8, orders: 60 };
+const COUNTS = { sellers: 4, buyers: 14, reviewsPerProductMax: 8, orders: 110 };
 
 const seedValue = Number(process.env.SEED) || Math.floor(Math.random() * 2 ** 31);
 let state = seedValue;
@@ -100,6 +100,45 @@ const PRODUCT_TEMPLATES = [
   ["Terracotta Planter Set (3)", "Home & Kitchen", "Garden", "Kumhar Craft", ["terracotta", "handmade", "planter"], [76, 92], [499, 1199], "Breathable terracotta pots with drainage holes — fired, never plastic-coated."],
   ["Eco Kids Backpack", "Clothing", "Bags", "TrailTots", ["recycled", "kids", "backpack"], [62, 80], [799, 1599], "Backpack woven from recycled PET bottles with padded straps and a water-resistant finish."],
   ["Soy Wax Scented Candle", "Home & Kitchen", "Decor", "Glowmade", ["soy-wax", "candle", "handpoured"], [58, 76], [349, 849], "Hand-poured soy candle with cotton wick and essential-oil fragrance. 40-hour burn time."],
+  ["Bamboo Cutlery Travel Kit", "Home & Kitchen", "Dining", "BambooBliss", ["bamboo", "travel", "plastic-free"], [80, 95], [199, 449], "Fork, knife, spoon, chopsticks and a straw in a cotton pouch. Replaces disposable cutlery on every trip."],
+  ["Cast Iron Skillet 10 inch", "Home & Kitchen", "Cookware", "Tamra", ["cast-iron", "durable", "pre-seasoned"], [52, 70], [1499, 2799], "Pre-seasoned skillet that moves from stove to oven and lasts for generations with basic care."],
+  ["Glass Meal Prep Containers (5 pack)", "Home & Kitchen", "Storage", "SnapSeal", ["glass", "reusable", "microwave-safe"], [66, 84], [899, 1799], "Borosilicate glass containers with leak-proof snap lids. Oven, microwave and dishwasher safe."],
+  ["Stainless Steel Lunch Box 3-Tier", "Home & Kitchen", "Drinkware", "HydroPure", ["steel", "lunchbox", "leak-proof"], [72, 88], [699, 1399], "Three stackable compartments with a carry handle. A plastic-free tiffin for office and school."],
+  ["Coconut Coir Scrub Pads (6 pack)", "Home & Kitchen", "Cleaning", "Rustic Roots", ["coir", "compostable", "kitchen"], [82, 96], [149, 299], "Natural coir scrubbers that cut through grease and break down in compost at end of life."],
+  ["Linen Bed Sheet Set - Queen", "Home & Kitchen", "Bedding", "ThreadCo", ["linen", "bedding", "breathable"], [58, 78], [2499, 4999], "Pre-washed European flax linen. Stays cool in summer and softens with every wash."],
+  ["Organic Cotton Bath Towels (2 pack)", "Home & Kitchen", "Bath", "ThreadCo", ["organic", "cotton", "absorbent"], [64, 84], [899, 1799], "600 GSM towels that are thick, absorbent and quick drying, in GOTS-certified organic cotton."],
+  ["Hemp Yoga Joggers", "Clothing", "Activewear", "HempHaus", ["hemp", "activewear", "unisex"], [66, 84], [999, 1899], "Stretch hemp-cotton joggers with a drawcord waist and deep pockets, made for the studio and the street."],
+  ["Recycled Polyester Rain Jacket", "Clothing", "Outerwear", "TrailTots", ["recycled", "waterproof", "packable"], [56, 74], [1999, 3999], "Lightweight waterproof shell made from recycled bottles. Folds into its own pocket."],
+  ["Organic Cotton Baby Romper", "Clothing", "Kidswear", "Indigo Loom", ["organic", "baby", "hypoallergenic"], [72, 90], [499, 999], "Soft, snap-button romper dyed without harsh chemicals. Gentle on newborn skin."],
+  ["Handloom Cotton Saree", "Clothing", "Womenswear", "Indigo Loom", ["handloom", "cotton", "traditional"], [60, 80], [1799, 4299], "Hand-woven cotton saree with a contrast zari border, supporting weaver cooperatives."],
+  ["Canvas Sneakers Low Top", "Clothing", "Footwear", "StrideX", ["canvas", "casual", "everyday"], [38, 58], [1299, 2499], "Classic low-top sneakers with an organic canvas upper and a natural rubber sole."],
+  ["Noise-Cancelling Headphones 40H", "Electronics", "Audio", "SonicWave", ["headphones", "anc", "bluetooth"], [16, 34], [3999, 8999], "Over-ear headphones with hybrid noise cancelling, multipoint pairing and 40 hours of battery."],
+  ["Smart Fitness Band 7", "Electronics", "Wearables", "NovaMobile", ["fitness", "wearable", "amoled"], [20, 40], [1999, 3999], "1.47-inch AMOLED band tracking heart rate, SpO2 and sleep with a 14-day battery."],
+  ["65W GaN Fast Charger", "Electronics", "Chargers", "SunVolt", ["gan", "fast-charging", "compact"], [34, 52], [1299, 2499], "Compact three-port charger that powers a laptop, phone and earbuds at once."],
+  ["Rechargeable AA Batteries (4 pack)", "Electronics", "Batteries", "SunVolt", ["rechargeable", "nimh", "reusable"], [76, 92], [599, 1199], "Pre-charged NiMH cells that replace up to 500 disposable batteries."],
+  ["4K Action Camera Waterproof", "Electronics", "Cameras", "LumiTech", ["camera", "4k", "waterproof"], [18, 36], [3999, 7999], "Shock-proof 4K/60 camera with image stabilisation, waterproof to 10 m without a case."],
+  ["Mid-Range Smartphone 6GB/128GB", "Smartphones", "Android", "NovaMobile", ["smartphone", "5g", "fast-charging"], [18, 36], [12999, 22999], "6.7-inch 120Hz display, 64MP camera and 5000mAh battery with 33W fast charging."],
+  ["Phone Stand & Wireless Charger", "Smartphones", "Accessories", "EarthShell", ["wireless-charging", "stand", "desk"], [40, 58], [999, 1999], "15W Qi charging stand with a bamboo base that holds the phone in portrait or landscape."],
+  ["Tempered Glass Screen Guard (2 pack)", "Smartphones", "Accessories", "ShieldPro", ["screen-guard", "9h", "anti-scratch"], [24, 42], [299, 699], "9H tempered glass with oleophobic coating and an easy-install alignment frame."],
+  ["Resistance Bands Set (5 levels)", "Sports", "Fitness", "IronPeak", ["resistance", "home-workout", "latex-free"], [48, 66], [499, 1199], "Five natural-fibre resistance bands with a door anchor, handles and a carry bag."],
+  ["Stainless Steel Sports Bottle 750ml", "Sports", "Hydration", "HydroPure", ["steel", "sports", "insulated"], [70, 88], [549, 1099], "One-hand flip cap, powder-coated grip and 18 hours of cold retention."],
+  ["Badminton Racquet Pro Series", "Sports", "Racquet Sports", "StrideX", ["badminton", "graphite", "lightweight"], [24, 42], [1299, 2999], "Graphite racquet with an isometric head and a 3U weight for fast net play."],
+  ["Cycling Helmet - Urban", "Sports", "Cycling", "TrailTots", ["helmet", "cycling", "ventilated"], [34, 52], [1499, 2999], "In-mould helmet with 18 vents, adjustable fit dial and a removable visor."],
+  ["Wooden Puzzle Map of India", "Toys", "Puzzles", "PlayRoot", ["puzzle", "wooden", "educational"], [68, 86], [599, 1199], "Hand-finished state-by-state puzzle that teaches geography. Ages 4 and up."],
+  ["Stacking Rings Baby Toy", "Toys", "Infant", "CuddleCo", ["infant", "non-toxic", "wooden"], [70, 88], [349, 799], "Smooth beechwood rings in soft colours, sanded and finished with food-safe paint."],
+  ["Remote Control Monster Truck", "Toys", "Vehicles", "PlayRoot", ["rc", "kids", "rechargeable"], [18, 36], [1499, 2999], "All-terrain 2.4GHz RC truck with a rechargeable pack and 40 minutes of play per charge."],
+  ["Vitamin C Face Serum 30ml", "Beauty", "Skin Care", "PureRoots", ["vitamin-c", "serum", "cruelty-free"], [52, 72], [449, 999], "10% stabilised vitamin C with hyaluronic acid in a UV-protected glass bottle."],
+  ["Bamboo Fibre Face Towels (10 pack)", "Beauty", "Skin Care", "BambooBliss", ["bamboo", "reusable", "soft"], [76, 92], [399, 799], "Soft reusable cloths that replace single-use wipes and cotton pads."],
+  ["Natural Kajal - Ayurvedic", "Beauty", "Makeup", "Veda Naturals", ["kajal", "ayurvedic", "smudge-proof"], [60, 80], [199, 449], "Pure kohl in a refillable case. Free from lead and synthetic dyes."],
+  ["Whey Protein Isolate 1kg", "Health", "Nutrition", "Ayurvana", ["protein", "fitness", "gluten-free"], [26, 44], [2199, 3999], "25g protein per serving with added digestive enzymes. Lab-tested for purity."],
+  ["Digital Thermometer Infrared", "Health", "Devices", "CareWell", ["thermometer", "infrared", "contactless"], [24, 42], [799, 1599], "Contactless forehead thermometer with a one-second reading and fever alarm."],
+  ["Cold-Pressed Coconut Oil 500ml", "Health", "Nutrition", "Ayurvana", ["coconut", "cold-pressed", "organic"], [66, 84], [299, 649], "Single-origin virgin coconut oil, extracted without heat and bottled in glass."],
+  ["Silver Plated Anklet Pair", "Jewelry", "Anklets", "Zariya", ["anklet", "silver", "handmade"], [42, 60], [599, 1499], "Pair of hand-finished anklets with tiny ghungroo bells and an adjustable clasp."],
+  ["Brass Temple Diya Set (4 pcs)", "Jewelry", "Decor", "Kumhar Craft", ["brass", "handcrafted", "festive"], [58, 76], [499, 1199], "Hand-cast brass diyas that last for decades, for festivals and everyday use."],
+  ["Microfibre Dash Cleaning Kit", "Automotive", "Cleaning", "ShineWorks", ["car-care", "microfibre", "kit"], [50, 68], [499, 1099], "Dash brush, detailing swabs and two cloths for vents, screens and trim."],
+  ["Portable Tyre Inflator 12V", "Automotive", "Tools", "DriveEase", ["inflator", "12v", "portable"], [22, 40], [1299, 2499], "Digital inflator with auto shut-off at the target pressure and a built-in LED light."],
+  ["Bamboo Pen Stand Organiser", "Others", "Stationery", "PaperLoop", ["bamboo", "desk", "organiser"], [72, 90], [299, 699], "Three-compartment bamboo organiser for pens, notes and a phone."],
+  ["Reusable Cotton Face Pads (12 pack)", "Others", "Personal Care", "BareBar", ["reusable", "cotton", "zero-waste"], [78, 94], [249, 549], "Washable pads with a mesh laundry bag. One pack replaces about 3,600 disposables."],
 ];
 
 const REVIEW_SNIPPETS = {
@@ -108,6 +147,8 @@ const REVIEW_SNIPPETS = {
     "Packaging was minimal and plastic-free, which I really appreciated.",
     "Great value for the price. Delivery was quicker than I expected.",
     "Feels premium and well made. My family loves it.",
+    "Arrived well packed and works perfectly. Good value for the quality.",
+    "Better than the big-brand version I was using before. Very happy with it.",
     "Genuinely makes my daily routine more sustainable. Highly recommended.",
     "Bought this as a gift and it was a hit. Lovely finish and sturdy build.",
   ],

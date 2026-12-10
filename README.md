@@ -155,6 +155,7 @@ All routes are prefixed with `/api/v1`. Authentication uses an HTTP-only `token`
 | GET | `/my-orders` | Buyer's orders | Protected |
 | GET | `/search?name=` | Search own orders by product | Protected |
 | GET | `/seller-orders` | Orders containing your products | Protected |
+| GET | `/seller-summary` | Order count, pending count and revenue for your products | Protected |
 | GET | `/:id` | Order details (buyer or seller) | Protected |
 | POST | `/:id/cancel` | Cancel before shipping | Protected |
 | PATCH | `/:id/status` | Advance status (seller of the order) | Protected |
@@ -231,10 +232,18 @@ Copy `.env.example` to `backend/.env` and fill in the values (see above section)
 ### 5. (Optional) Load Demo Data
 ```bash
 cd backend
-npm run seed          # random users, products, reviews, orders and carts
+npm run seed          # random users, ~77 products, reviews, ~110 orders and carts
 npm run seed:clean    # remove only the demo records
 ```
 Demo records use the `@demo.bigzone.dev` email domain, so real accounts are never touched. Seeding a non-local database requires `--yes`. Set `SEED=<number>` for repeatable output. Every demo account uses the password `Demo@1234`; try `buyer@demo.bigzone.dev`, `admin@demo.bigzone.dev` or any seller printed by the script. Demo product photos are category-matched Unsplash images.
+
+### Database indexes
+New indexes are created automatically on startup unless `MONGO_AUTO_INDEX=false`. To review or apply index changes explicitly (including dropping the redundant single-field order indexes), run:
+```bash
+cd backend
+npm run indexes              # dry run, prints what would change
+npm run indexes -- --apply   # create missing indexes and drop the redundant ones
+```
 
 ### 6. Run the Development Servers
 
