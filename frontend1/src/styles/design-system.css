@@ -965,6 +965,26 @@ button:disabled {
   margin-bottom: var(--space-4);
 }
 
+.breadcrumb {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.breadcrumb > span {
+  flex-shrink: 0;
+}
+
+.breadcrumb > span:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.breadcrumb > span:last-child > span[aria-current] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .breadcrumb a {
   color: var(--muted);
 }

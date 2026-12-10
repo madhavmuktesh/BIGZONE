@@ -14,7 +14,7 @@ const Drawer = ({ open, onClose, title, side = "left", children }) => {
   }, [open, onClose]);
 
   return (
-    <div className={`drawer ${open ? "is-open" : ""}`} aria-hidden={!open}>
+    <div className={`drawer ${open ? "is-open" : ""}`} inert={!open}>
       <div className="drawer-backdrop" onClick={onClose} />
       <aside className={`drawer-panel drawer-${side}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="drawer-head">

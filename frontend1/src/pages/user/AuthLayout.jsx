@@ -47,7 +47,6 @@ const AuthLayout = ({ children, wide = false }) => (
           ))}
         </ul>
       </div>
-      <p className="auth-brand-foot">BIGZONE</p>
     </aside>
     <main className="auth-main">
       <span className="auth-mobile-logo">

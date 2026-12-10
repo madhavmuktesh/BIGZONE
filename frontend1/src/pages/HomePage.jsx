@@ -13,6 +13,17 @@ const byDiscount = (a, b) =>
 const byNewest = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
 const inStock = (product) => (product.stock?.quantity ?? 0) > 0;
 const hasImage = (product) => Boolean(product.images?.[0]?.url);
+const imageKey = (product) => product.images[0].url.split("?")[0];
+
+const uniqueByImage = (list) => {
+  const seen = new Set();
+  return list.filter((product) => {
+    const key = imageKey(product);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 const Rail = ({ title, subtitle, to, linkLabel, products, loading, alt }) => {
   const controls = useRailControls();
@@ -67,7 +78,7 @@ const HomePage = () => {
   );
   const newest = useMemo(() => [...available].sort(byNewest), [available]);
 
-  const heroTiles = useMemo(() => ecoPicks.filter(hasImage).slice(0, 6), [ecoPicks]);
+  const heroTiles = useMemo(() => uniqueByImage(ecoPicks.filter(hasImage)).slice(0, 6), [ecoPicks]);
   const ecoPromo = ecoPicks.find(hasImage);
   const dealPromo = deals.find((p) => hasImage(p) && p._id !== ecoPromo?._id);
 
@@ -134,9 +145,7 @@ const HomePage = () => {
                         style={{ "--i": column + row * 3 }}
                       >
                         <img src={product.images[0].url} alt={product.productname} />
-                        <figcaption>
-                          {product.productname} · Eco {product.ecoScore}
-                        </figcaption>
+                        <figcaption>{product.productname}</figcaption>
                       </Link>
                     ))}
                 </div>
@@ -168,7 +177,11 @@ const HomePage = () => {
                       <i className={`fas ${category.icon}`} aria-hidden="true" />
                     </span>
                     <strong>{category.name}</strong>
-                    {!loading && <span className="count">{categoryCounts.get(category.name)}</span>}
+                    {!loading && (
+                      <span className="count">
+                        {categoryCounts.get(category.name)} {categoryCounts.get(category.name) === 1 ? "item" : "items"}
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>

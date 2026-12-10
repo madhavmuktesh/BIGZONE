@@ -224,23 +224,29 @@ const ProductsTab = ({ products, onReload, onDeleted }) => {
                         to={`/edit-product/${product._id}`}
                         className="btn btn-secondary btn-sm"
                         aria-label={`Edit ${product.productname}`}
+                        title="Edit"
                       >
-                        <i className="fas fa-pen" aria-hidden="true" /> Edit
+                        <i className="fas fa-pen" aria-hidden="true" />
+                        <span className="sd-act-label">Edit</span>
                       </Link>
                       <Link
                         to={`/products/${product._id}`}
                         className="btn btn-ghost btn-sm"
                         aria-label={`View ${product.productname}`}
+                        title="View"
                       >
-                        <i className="fas fa-eye" aria-hidden="true" /> View
+                        <i className="fas fa-eye" aria-hidden="true" />
+                        <span className="sd-act-label">View</span>
                       </Link>
                       <button
                         type="button"
                         className="btn btn-danger-outline btn-sm"
                         aria-label={`Delete ${product.productname}`}
+                        title="Delete"
                         onClick={() => setTarget(product)}
                       >
-                        <i className="fas fa-trash" aria-hidden="true" /> Delete
+                        <i className="fas fa-trash" aria-hidden="true" />
+                        <span className="sd-act-label">Delete</span>
                       </button>
                     </div>
                   </td>

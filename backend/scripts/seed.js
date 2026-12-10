@@ -252,7 +252,7 @@ const createAddresses = async (buyers) => {
         country: "India",
         fullName: buyer.fullname,
         mobile,
-        location: `${place.area}, ${place.city}`,
+        location: `Near ${pick(["City Mall", "Metro Station", "Central Park", "Temple Road"])}`,
         house: `${int(1, 99)}-${int(1, 40)}, ${pick(["Lakeview Residency", "Palm Grove", "Sunrise Heights", "Orchid Enclave", "Green Meadows"])}`,
         area: place.area,
         pincode: place.pincode,

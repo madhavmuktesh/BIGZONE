@@ -28,6 +28,7 @@ const SearchResults = () => {
   const inStock = params.get("inStock") === "true";
   const page = Math.max(parseInt(params.get("page"), 10) || 1, 1);
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [priceDraft, setPriceDraft] = useState({ min: minPrice, max: maxPrice });
   const [state, setState] = useState({ products: [], totalCount: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -150,6 +151,16 @@ const SearchResults = () => {
               </div>
             </div>
 
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm sr-toggle"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+            >
+              <i className="fas fa-sliders" aria-hidden="true" /> {filtersOpen ? "Hide filters" : "More filters"}
+            </button>
+
+            <div className={`sr-more ${filtersOpen ? "is-open" : ""}`}>
             <form className="sr-filter" onSubmit={applyPrice}>
               <h3 className="sr-filter-title">Price (₹)</h3>
               <div className="sr-price">
@@ -186,6 +197,7 @@ const SearchResults = () => {
                 <input type="checkbox" checked={inStock} onChange={(e) => update({ inStock: e.target.checked })} />
                 In stock only
               </label>
+            </div>
             </div>
           </aside>
 

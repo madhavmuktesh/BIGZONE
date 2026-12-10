@@ -72,7 +72,7 @@
 }
 
 .auth-brand-lead {
-  margin-top: calc(var(--space-3) * -1);
+  margin-top: calc(var(--space-2) * -1);
   color: rgba(245, 245, 247, 0.76);
   font-size: 1.05rem;
   max-width: 440px;
@@ -303,6 +303,16 @@
 .auth-role span {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.auth-demo .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 10px 16px;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .auth-demo {
@@ -920,12 +930,6 @@ a.addr-add:hover .addr-add-icon {
   .acc-side,
   .addr-side {
     position: static;
-  }
-
-  .acc-identity-body {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
   }
 
   .acc-photo {
