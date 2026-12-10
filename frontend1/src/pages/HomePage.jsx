@@ -1,128 +1,224 @@
-import { useState, useEffect, useMemo } from "react";
-import toast from "react-hot-toast";
-import { useCart } from "../context/CartContext.jsx";
-import { fetchAllProductsAPI } from "../services/api.js";
-import "../styles/bigzone1.css";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiRequest } from "../services/api.js";
+import { CATEGORIES, categoryLink, FREE_SHIPPING_THRESHOLD } from "../constants.js";
+import { formatINR, getDiscountPercent } from "../utils/format.js";
+import ProductGrid from "../components/ProductGrid.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
-import HeroCarousel from "../components/HeroCarousel/HeroCarousel.jsx";
-import Categories from "../components/Categories/Categories.jsx";
-import Promotions from "../components/Promotions/Promotions.jsx";
-import ProductsSection from "../components/ProductsSection/ProductsSectionmain.jsx";
-import TrustSignals from "../components/TrustSignals/TrustSignals.jsx";
-import LoadingScreen from "../components/LoadingScreen.jsx";
+const byEcoScore = (a, b) => (b.ecoScore || 0) - (a.ecoScore || 0);
+const byDiscount = (a, b) =>
+  getDiscountPercent(b.originalPrice, b.productprice) - getDiscountPercent(a.originalPrice, a.productprice);
+const byNewest = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
+const inStock = (product) => (product.stock?.quantity ?? 0) > 0;
 
-const FEATURED_COUNT = 12;
-const RECOMMENDED_COUNT = 8;
+const Section = ({ title, subtitle, to, linkLabel = "View all", children }) => (
+  <section className="section">
+    <div className="container">
+      <div className="section-head">
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {to && (
+          <Link to={to} className="link-arrow">
+            {linkLabel}
+          </Link>
+        )}
+      </div>
+      {children}
+    </div>
+  </section>
+);
 
-function Homepage() {
+const HomePage = () => {
+  const { isAuthenticated } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [wishlist, setWishlist] = useState(() => new Set());
+  const [error, setError] = useState("");
 
-  const { error: cartError, clearError } = useCart();
-
-  useEffect(() => {
-    let cancelled = false;
-
-    fetchAllProductsAPI()
-      .then((data) => {
-        if (!cancelled) setProducts(data.products || []);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err.message);
-        toast.error(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (cartError) {
-      toast.error(cartError);
-      clearError();
-    }
-  }, [cartError, clearError]);
-
-  const categories = useMemo(
-    () => [...new Set(products.map((p) => p.category).filter(Boolean))],
-    [products]
-  );
-
-  const recommended = useMemo(
-    () =>
-      [...products]
-        .filter((p) => (p.stock?.quantity ?? 0) > 0)
-        .sort(
-          (a, b) =>
-            (b.reviewStats?.averageRating || 0) - (a.reviewStats?.averageRating || 0) ||
-            (b.reviewStats?.totalReviews || 0) - (a.reviewStats?.totalReviews || 0)
-        )
-        .slice(0, RECOMMENDED_COUNT),
-    [products]
-  );
-
-  const handleToggleWishlist = (productId) => {
-    const product = products.find((p) => p._id === productId);
-    if (!product) return;
-
-    const isWishlisted = wishlist.has(productId);
-    setWishlist((prev) => {
-      const next = new Set(prev);
-      if (isWishlisted) next.delete(productId);
-      else next.add(productId);
-      return next;
-    });
-
-    if (isWishlisted) toast.success(`Removed "${product.productname}" from wishlist`);
-    else toast.success(`Added "${product.productname}" to wishlist`, { icon: "❤️" });
+  const load = () => {
+    setLoading(true);
+    setError("");
+    apiRequest("/products?limit=200")
+      .then((data) => setProducts(data.products || []))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   };
 
-  if (loading) return <LoadingScreen message="Loading products..." />;
+  useEffect(load, []);
 
-  if (error) {
-    return (
-      <div className="home-state home-state-error" role="alert">
-        We couldn&apos;t load products right now. {error}
-      </div>
-    );
-  }
+  const available = useMemo(() => products.filter(inStock), [products]);
+  const ecoPicks = useMemo(() => [...available].filter((p) => p.ecoScore > 60).sort(byEcoScore), [available]);
+  const deals = useMemo(
+    () => [...available].filter((p) => getDiscountPercent(p.originalPrice, p.productprice) > 0).sort(byDiscount),
+    [available]
+  );
+  const newest = useMemo(() => [...available].sort(byNewest), [available]);
+  const heroTiles = useMemo(() => ecoPicks.filter((p) => p.images?.[0]?.url).slice(0, 4), [ecoPicks]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map();
+    products.forEach((p) => counts.set(p.category, (counts.get(p.category) || 0) + 1));
+    return counts;
+  }, [products]);
 
   return (
-    <div className="home-page">
-      <main className="home-main">
-        <HeroCarousel />
-        <Categories categories={categories} />
-        <Promotions />
-        <section className="section section-surface">
-          <div className="container">
-            <ProductsSection
-              title="Our Products"
-              products={products}
-              limit={FEATURED_COUNT}
-              onToggleWishlist={handleToggleWishlist}
-              wishlist={wishlist}
-            />
-            {products.length > RECOMMENDED_COUNT && (
-              <ProductsSection
-                title="Top Rated for You"
-                products={recommended}
-                onToggleWishlist={handleToggleWishlist}
-                wishlist={wishlist}
-              />
+    <main>
+      <section className="hero">
+        <div className="container hero-inner">
+          <div>
+            <span className="hero-eyebrow">
+              <i className="fas fa-seedling" aria-hidden="true" /> Every product eco-scored
+            </span>
+            <h1>
+              Shop everyday things, <em>choose a greener way.</em>
+            </h1>
+            <p className="lead">
+              Browse thousands of everyday products. Each one gets an AI-estimated eco score and CO₂ saving, so the
+              sustainable option is always easy to spot.
+            </p>
+            <div className="hero-cta">
+              <Link to="/search" className="btn btn-primary btn-lg">
+                Shop all products
+              </Link>
+              <Link to="/ecozone" className="btn btn-secondary btn-lg">
+                Explore ECOZONE
+              </Link>
+            </div>
+            {!loading && products.length > 0 && (
+              <div className="hero-stats">
+                <div>
+                  <strong>{products.length}</strong>
+                  <span>Products</span>
+                </div>
+                <div>
+                  <strong>{ecoPicks.length}</strong>
+                  <span>Eco picks</span>
+                </div>
+                <div>
+                  <strong>{categoryCounts.size}</strong>
+                  <span>Categories</span>
+                </div>
+              </div>
             )}
           </div>
-        </section>
-        <TrustSignals />
-      </main>
-    </div>
-  );
-}
 
-export default Homepage;
+          {heroTiles.length > 0 && (
+            <div className="hero-mosaic">
+              {heroTiles.map((product) => (
+                <Link key={product._id} to={`/products/${product._id}`} className="hero-tile">
+                  <img src={product.images[0].url} alt={product.productname} />
+                  <figcaption>
+                    {product.productname} · Eco {product.ecoScore}
+                  </figcaption>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingBottom: 0 }}>
+        <div className="container">
+          <div className="perks">
+            <div className="card perk">
+              <i className="fas fa-truck-fast" aria-hidden="true" />
+              <div>
+                <strong>Free delivery</strong>
+                <span>On orders over {formatINR(FREE_SHIPPING_THRESHOLD)}</span>
+              </div>
+            </div>
+            <div className="card perk">
+              <i className="fas fa-hand-holding-dollar" aria-hidden="true" />
+              <div>
+                <strong>Cash on delivery</strong>
+                <span>Pay when it arrives</span>
+              </div>
+            </div>
+            <div className="card perk">
+              <i className="fas fa-leaf" aria-hidden="true" />
+              <div>
+                <strong>Eco scores</strong>
+                <span>CO₂ estimate on every item</span>
+              </div>
+            </div>
+            <div className="card perk">
+              <i className="fas fa-file-invoice" aria-hidden="true" />
+              <div>
+                <strong>Order tracking</strong>
+                <span>Status updates and invoices</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {error ? (
+        <section className="section">
+          <div className="container">
+            <div className="alert alert-error row-between" role="alert">
+              <span>We could not load products. {error}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={load}>
+                Try again
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <>
+          <Section title="Shop by category" subtitle="Find what you need faster">
+            <div className="cat-grid">
+              {CATEGORIES.filter((c) => loading || categoryCounts.has(c.name)).map((category) => (
+                <Link key={category.name} to={categoryLink(category.name)} className="card card-hover cat-tile">
+                  <span className="cat-tile-icon">
+                    <i className={`fas ${category.icon}`} aria-hidden="true" />
+                  </span>
+                  <strong>{category.name}</strong>
+                  {!loading && <span>
+                      {categoryCounts.get(category.name)} product{categoryCounts.get(category.name) === 1 ? "" : "s"}
+                    </span>}
+                </Link>
+              ))}
+            </div>
+          </Section>
+
+          {(loading || ecoPicks.length > 0) && (
+            <Section title="Top eco picks" subtitle="Highest eco scores in the store" to="/ecozone" linkLabel="Open ECOZONE">
+              <ProductGrid products={ecoPicks.slice(0, 4)} loading={loading} skeletonCount={4} />
+            </Section>
+          )}
+
+          {(loading || deals.length > 0) && (
+            <Section title="Best deals" subtitle="Biggest price drops right now" to="/search">
+              <ProductGrid products={deals.slice(0, 4)} loading={loading} skeletonCount={4} />
+            </Section>
+          )}
+
+          <Section title="New arrivals" subtitle="Freshly listed by our sellers" to="/search">
+            <ProductGrid products={newest.slice(0, 8)} loading={loading} skeletonCount={8} />
+          </Section>
+        </>
+      )}
+
+      <section className="section">
+        <div className="container">
+          <div className="banner">
+            <div>
+              <h2>Have something to sell?</h2>
+              <p>
+                List a product in minutes. Our AI scores its sustainability automatically and the best listings are
+                featured in ECOZONE.
+              </p>
+            </div>
+            <Link to={isAuthenticated ? "/form" : "/register"} className="btn btn-primary btn-lg">
+              {isAuthenticated ? "Sell a product" : "Create a seller account"}
+            </Link>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+export default HomePage;

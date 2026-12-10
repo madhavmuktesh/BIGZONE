@@ -1,265 +1,218 @@
-import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
-import { useSearchParams, Link, useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
-import { useAuth } from "../context/AuthContext.jsx";
-import { useCart } from "../context/CartContext.jsx";
-import { formatINR, getDiscountPercent as computeDiscount } from "../utils/format.js";
-import "../styles/searchresults.css";
-import { API_BASE_URL } from "../config.js";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { apiRequest } from "../services/api.js";
+import { CATEGORIES } from "../constants.js";
+import ProductGrid from "../components/ProductGrid.jsx";
+import Pagination from "../components/ui/Pagination.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import Breadcrumbs from "../components/ui/Breadcrumbs.jsx";
 
+const PAGE_SIZE = 12;
+
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+  { value: "eco", label: "Highest eco score" },
+  { value: "rating", label: "Top rated" },
+];
 
 const SearchResults = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get("query") || "";
-  const category = searchParams.get("category") || "";
-  const currentPage = Math.max(parseInt(searchParams.get("page")) || 1, 1);
+  const [params, setParams] = useSearchParams();
+  const query = params.get("query") || "";
+  const category = params.get("category") || "";
+  const sort = params.get("sort") || "newest";
+  const minPrice = params.get("minPrice") || "";
+  const maxPrice = params.get("maxPrice") || "";
+  const inStock = params.get("inStock") === "true";
+  const page = Math.max(parseInt(params.get("page"), 10) || 1, 1);
 
-  const { addItemToCart } = useCart();
-  const { isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-
-  const [products, setProducts] = useState([]);
+  const [priceDraft, setPriceDraft] = useState({ min: minPrice, max: maxPrice });
+  const [state, setState] = useState({ products: [], totalCount: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [addingToCart, setAddingToCart] = useState({});
-  const [pagination, setPagination] = useState({ totalPages: 1, totalCount: 0 });
-  const [sortBy, setSortBy] = useState("relevance");
+  const [error, setError] = useState("");
+
+  useEffect(() => setPriceDraft({ min: minPrice, max: maxPrice }), [minPrice, maxPrice]);
+
+  const search = params.toString();
 
   useEffect(() => {
-    const fetchResults = async () => {
-      setLoading(true);
-      setError(null);
+    let cancelled = false;
+    const request = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), sort });
+    if (query) request.set("query", query);
+    if (category) request.set("category", category);
+    if (minPrice) request.set("minPrice", minPrice);
+    if (maxPrice) request.set("maxPrice", maxPrice);
+    if (inStock) request.set("inStock", "true");
 
-      try {
-        const params = new URLSearchParams();
-        if (query.trim()) params.set("query", query.trim());
-        if (category.trim()) params.set("category", category.trim());
-        params.set("page", String(currentPage));
-        params.set("limit", "12");
-
-        const res = await axios.get(`${API_BASE_URL}/products/search?${params.toString()}`);
-        const list = res.data.products || [];
-
-        setProducts(list);
-        setPagination({
-          totalPages: res.data.totalPages || 1,
-          totalCount: res.data.totalCount ?? list.length,
+    setLoading(true);
+    setError("");
+    apiRequest(`/products/search?${request}`)
+      .then((data) => {
+        if (cancelled) return;
+        setState({
+          products: data.products || [],
+          totalCount: data.totalCount ?? 0,
+          totalPages: data.totalPages || 1,
         });
-      } catch (err) {
-        console.error("Search Error:", err);
-        setError(err.response?.data?.message || "An error occurred while fetching products.");
-      } finally {
-        setLoading(false);
-      }
+      })
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+
+    return () => {
+      cancelled = true;
     };
+  }, [search, page, query, category, sort, minPrice, maxPrice, inStock]);
 
-    fetchResults();
-  }, [query, category, currentPage]);
-
-  const sortedProducts = useMemo(() => {
-    const list = [...products];
-    if (sortBy === "price-low") return list.sort((a, b) => (a.productprice || 0) - (b.productprice || 0));
-    if (sortBy === "price-high") return list.sort((a, b) => (b.productprice || 0) - (a.productprice || 0));
-    return list;
-  }, [products, sortBy]);
-
-  const updateParams = (nextPage) => {
-    const next = new URLSearchParams();
-
-    if (query.trim()) next.set("query", query.trim());
-    if (category.trim()) next.set("category", category.trim());
-    if (nextPage > 1) next.set("page", String(nextPage));
-
-    setSearchParams(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const update = (changes, { keepPage = false } = {}) => {
+    const next = new URLSearchParams(params);
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value === "" || value === null || value === false || value === undefined) next.delete(key);
+      else next.set(key, String(value));
+    });
+    if (!keepPage) next.delete("page");
+    setParams(next);
   };
 
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= pagination.totalPages) {
-      updateParams(newPage);
-    }
+  const applyPrice = (event) => {
+    event.preventDefault();
+    update({ minPrice: priceDraft.min, maxPrice: priceDraft.max });
   };
 
-  const handleAddToCart = async (e, product) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (!isAuthenticated) {
-      toast.error("Please sign in to add items to cart!");
-      sessionStorage.setItem("redirectAfterLogin", "/cart");
-      navigate("/login");
-      return;
-    }
-
-    setAddingToCart((prev) => ({ ...prev, [product._id]: true }));
-
-    try {
-      await addItemToCart(product._id, 1, {
-        productname: product.productname,
-        productprice: product.productprice,
-        currentPrice: product.productprice,
-        images: product.images,
-        stock: product.stock,
-      });
-
-      toast.success(`${product.productname} added to cart`, {
-        duration: 2500,
-        position: "top-center",
-      });
-    } catch (err) {
-      toast.error(err.message || "Failed to add item to cart");
-    } finally {
-      setAddingToCart((prev) => ({ ...prev, [product._id]: false }));
-    }
-  };
-
-  const titleText = query.trim()
-    ? `Search Results for "${query}"`
-    : category.trim()
-    ? `Category: ${category}`
-    : "All Products";
-
-  const emptyText = query.trim()
-    ? `No products found for "${query}".`
-    : category.trim()
-    ? `No products found in "${category}".`
-    : "No products available.";
-
-  if (loading) {
-    return (
-      <div className="sr-wrap sr-state">
-        <div className="sr-state-box">Loading search results...</div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="sr-wrap sr-state">
-        <div className="sr-state-box sr-state-error">Error: {error}</div>
-      </div>
-    );
-  }
+  const hasFilters = Boolean(query || category || minPrice || maxPrice || inStock);
+  const title = query ? `Results for "${query}"` : category || "All products";
 
   return (
-    <div className="sr-wrap">
-      <div className="sr-toolbar">
-        <div>
-          <h2 className="sr-heading">{titleText}</h2>
-          <span className="sr-subheading">{pagination.totalCount} products found</span>
+    <main className="page">
+      <div className="container">
+        <Breadcrumbs
+          items={[
+            { label: "Home", to: "/" },
+            { label: "Products", to: category || query ? "/search" : undefined },
+            ...(category ? [{ label: category }] : []),
+          ]}
+        />
+
+        <div className="page-header">
+          <div>
+            <h1>{title}</h1>
+            <p>{loading ? "Searching..." : `${state.totalCount} product${state.totalCount === 1 ? "" : "s"} found`}</p>
+          </div>
+          <div className="row">
+            <label htmlFor="sort" className="label">
+              Sort by
+            </label>
+            <select
+              id="sort"
+              className="select"
+              style={{ width: "auto", minWidth: 190 }}
+              value={sort}
+              onChange={(e) => update({ sort: e.target.value === "newest" ? "" : e.target.value })}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <div className="sr-sort">
-          <label htmlFor="sortBy" className="sr-sort-label">Sort by:</label>
-          <select
-            id="sortBy"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="sr-select"
-          >
-            <option value="relevance">Relevance</option>
-            <option value="price-low">Price: Low to High</option>
-            <option value="price-high">Price: High to Low</option>
-          </select>
+        <div className="card card-pad-sm filters">
+          <div className="row row-wrap">
+            <button type="button" className={`chip ${!category ? "is-active" : ""}`} onClick={() => update({ category: "" })}>
+              All
+            </button>
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                className={`chip ${category.toLowerCase() === c.name.toLowerCase() ? "is-active" : ""}`}
+                onClick={() => update({ category: c.name })}
+              >
+                <i className={`fas ${c.icon}`} aria-hidden="true" /> {c.name}
+              </button>
+            ))}
+          </div>
+
+          <hr className="divider" />
+
+          <div className="row row-wrap row-between">
+            <form className="row row-wrap" onSubmit={applyPrice}>
+              <span className="label">Price (₹)</span>
+              <input
+                className="input filters-price"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                placeholder="Min"
+                aria-label="Minimum price"
+                value={priceDraft.min}
+                onChange={(e) => setPriceDraft((d) => ({ ...d, min: e.target.value }))}
+              />
+              <span className="muted">to</span>
+              <input
+                className="input filters-price"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                placeholder="Max"
+                aria-label="Maximum price"
+                value={priceDraft.max}
+                onChange={(e) => setPriceDraft((d) => ({ ...d, max: e.target.value }))}
+              />
+              <button type="submit" className="btn btn-soft btn-sm">
+                Apply
+              </button>
+            </form>
+
+            <div className="row">
+              <label className="check">
+                <input type="checkbox" checked={inStock} onChange={(e) => update({ inStock: e.target.checked })} />
+                In stock only
+              </label>
+              {hasFilters && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams(new URLSearchParams())}>
+                  <i className="fas fa-xmark" aria-hidden="true" /> Clear all
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          {error ? (
+            <div className="alert alert-error row-between" role="alert">
+              <span>{error}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setParams(new URLSearchParams(params))}>
+                Retry
+              </button>
+            </div>
+          ) : !loading && state.products.length === 0 ? (
+            <EmptyState
+              icon="fa-magnifying-glass"
+              title="No products match your search"
+              message="Try a different keyword, widen the price range or clear your filters."
+              actionLabel={hasFilters ? "Clear filters" : "Back to home"}
+              actionTo={hasFilters ? undefined : "/"}
+              onAction={hasFilters ? () => setParams(new URLSearchParams()) : undefined}
+            />
+          ) : (
+            <>
+              <ProductGrid products={state.products} loading={loading} skeletonCount={PAGE_SIZE} />
+              <Pagination
+                page={page}
+                totalPages={state.totalPages}
+                onChange={(next) => {
+                  update({ page: next === 1 ? "" : next }, { keepPage: true });
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+            </>
+          )}
         </div>
       </div>
-
-      {!sortedProducts.length ? (
-        <div className="sr-empty">
-          <p>{emptyText}</p>
-          <Link to="/search" className="sr-empty-link">View all products</Link>
-        </div>
-      ) : (
-        <div className="card-grid">
-          {sortedProducts.map((p) => {
-            const price = Number(p.productprice);
-            const mrp = Number(p.originalPrice || p.mrp || 0);
-            const off = computeDiscount(mrp, price);
-            const imgSrc = p.images?.[0]?.url || p.images?.url || "https://via.placeholder.com/600x400?text=No+Image";
-            const isAddingThisItem = !!addingToCart[p._id];
-
-            return (
-              <article key={p._id} className="sp-card">
-                <Link to={`/products/${p._id}`} className="card-link" aria-label={`View ${p.productname}`} />
-
-                <div className="img-box">
-                  <img
-                    src={imgSrc}
-                    alt={p.productname}
-                    loading="lazy"
-                    onError={(ev) => {
-                      ev.currentTarget.onerror = null;
-                      ev.currentTarget.src = "https://via.placeholder.com/600x400?text=No+Image";
-                    }}
-                  />
-                  {off > 0 && <span className="badge-off">{off}% off</span>}
-                </div>
-
-                <h3 className="title" title={p.productname}>{p.productname}</h3>
-
-                <div className="price-row">
-                  <span className="price">{formatINR(price)}</span>
-                  {mrp > price && (
-                    <>
-                      <span className="mrp">M.R.P: <s>{formatINR(mrp)}</s></span>
-                      <span className="save">{off}%</span>
-                    </>
-                  )}
-                </div>
-
-                <div className="meta">
-                  <span className="cat">{p.category}</span>
-                  {p.subcategory && <span className="dot">•</span>}
-                  {p.subcategory && <span className="sub">{p.subcategory}</span>}
-                </div>
-
-                {Number(p.ecoScore) > 60 && (
-                  <div className="eco-pill">
-                    🌱 Eco Score: {p.ecoScore}
-                  </div>
-                )}
-
-                <button
-                  className="cta"
-                  onClick={(e) => handleAddToCart(e, p)}
-                  disabled={isAddingThisItem}
-                  type="button"
-                >
-                  {isAddingThisItem ? "Adding..." : "Add to Cart"}
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {pagination.totalPages > 1 && (
-        <div className="sr-pagination">
-          <button
-            onClick={() => handlePageChange(currentPage - 1)}
-            disabled={currentPage === 1}
-            className="sr-page-btn"
-            type="button"
-          >
-            Previous
-          </button>
-
-          <span className="sr-page-text">
-            Page {currentPage} of {pagination.totalPages}
-          </span>
-
-          <button
-            onClick={() => handlePageChange(currentPage + 1)}
-            disabled={currentPage === pagination.totalPages}
-            className="sr-page-btn"
-            type="button"
-          >
-            Next
-          </button>
-        </div>
-      )}
-    </div>
+    </main>
   );
 };
 

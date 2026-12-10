@@ -1,5 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
@@ -8,10 +7,9 @@ import { CartProvider } from "./context/CartContext.jsx";
 import Homepage from "./pages/HomePage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
-import Header from "./components/Header/Headermain.jsx";
-import Footer from "./components/Footer/Footer.jsx";
+import Header from "./components/layout/Header.jsx";
+import Footer from "./components/layout/Footer.jsx";
 
-import ProductDetailPage from "./pages/ecozone/ProductDetailPage.jsx";
 import EcohomePage from "./pages/ecozone/EcohomePage.jsx";
 import ProductUploadForm from "./pages/form.jsx";
 import SignIn from "./pages/user/signin.jsx";
@@ -33,14 +31,12 @@ import NotFound from "./pages/NotFound.jsx";
 
 import "./index.css";
 
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { staleTime: 5 * 60 * 1000, gcTime: 10 * 60 * 1000, refetchOnWindowFocus: false },
-  },
-});
-
 const BARE_LAYOUT_ROUTES = ["/login", "/register", "/forgot-password"];
+
+function EcoProductRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/products/${id}`} replace />;
+}
 
 function AuthGate({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -63,7 +59,7 @@ function Layout() {
           <Route path="/ecozone" element={<EcohomePage />} />
           <Route path="/products/:id" element={<Productmain />} />
           <Route path="/search" element={<SearchResults />} />
-          <Route path="/ecozone/products/:id" element={<ProductDetailPage />} />
+          <Route path="/ecozone/products/:id" element={<EcoProductRedirect />} />
 
           <Route path="/login" element={<AuthGate><SignIn /></AuthGate>} />
           <Route path="/register" element={<AuthGate><RegisterPage /></AuthGate>} />
@@ -95,15 +91,13 @@ function Layout() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <Router>
-        <AuthProvider>
-          <CartProvider>
-            <Layout />
-          </CartProvider>
-        </AuthProvider>
-      </Router>
-    </QueryClientProvider>
+    <Router>
+      <AuthProvider>
+        <CartProvider>
+          <Layout />
+        </CartProvider>
+      </AuthProvider>
+    </Router>
   );
 }
 
