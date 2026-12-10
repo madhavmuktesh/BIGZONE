@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const ORDER_STATUSES = [
+export const ORDER_STATUSES = [
   "pending",
   "confirmed",
   "processing",
@@ -42,7 +42,6 @@ const statusHistorySchema = new mongoose.Schema(
   { _id: false }
 );
 
-// backend/models/orders.model.js
 const orderItemSchema = new mongoose.Schema(
   {
     product: {
@@ -61,7 +60,6 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: [0, "Price cannot be negative"],
     },
-    // ✅ Snapshot eco data at time of purchase
     ecoScore: { type: Number, default: 0, min: 0, max: 100 },
     co2SavedKg: { type: Number, default: 0, min: 0 },
   },
@@ -232,17 +230,6 @@ const orderSchema = new mongoose.Schema(
       index: true,
       sparse: true,
     },
-
-    invoicePath: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-
-    invoiceGeneratedAt: {
-      type: Date,
-      default: null,
-    },
   },
   {
     timestamps: true,
@@ -261,7 +248,7 @@ orderSchema.virtual("orderAge").get(function () {
 });
 
 orderSchema.virtual("canBeCancelled").get(function () {
-  return ["pending", "confirmed"].includes(this.orderStatus);
+  return ["pending", "confirmed", "processing"].includes(this.orderStatus);
 });
 
 orderSchema.pre("save", function (next) {
