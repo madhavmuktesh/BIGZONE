@@ -1,5 +1,3 @@
-/* --- Google Font & CSS Variables --- */
-
 :root {
   --teal-midnight: #051914;
   --dipped-cream: #FCF6EB;
@@ -12,7 +10,6 @@
   --forest-deep: #2D5016;
 }
 
-/* --- Global Styles --- */
 * {
   box-sizing: border-box;
 }
@@ -31,12 +28,10 @@ body {
   padding: 0 1rem;
 }
 
-/* --- App Component --- */
 .app-container {
   padding-bottom: 2rem;
 }
 
-/* --- Header Component --- */
 .header-nav {
   background-color: white;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
@@ -57,7 +52,6 @@ body {
   text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
 }
 
-/* Search Bar Styles */
 .search-bar-container {
   flex: 1;
   max-width: 36rem;
@@ -97,7 +91,6 @@ body {
   color: var(--evergreen);
 }
 
-/* Enhanced Search Dropdown Styles */
 .search-dropdown-wrapper {
   position: relative;
   flex: 1;
@@ -222,7 +215,6 @@ body {
   gap: 8px;
 }
 
-/* Header Actions */
 .header-actions {
   display: flex;
   align-items: center;
@@ -298,7 +290,6 @@ body {
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
-/* --- Menu Bar Component --- */
 .menu-bar {
   background-image: linear-gradient(to right, var(--dipped-cream), var(--white-asparagus));
   border-bottom: 1px solid rgba(156, 175, 136, 0.2);
@@ -326,7 +317,6 @@ body {
   border-bottom: 2px solid var(--last-lettuce);
 }
 
-/* --- Dashboard Component --- */
 .dashboard {
   background-color: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(4px);
@@ -346,7 +336,6 @@ body {
   }
 }
 
-/* Dashboard: User Profile */
 .user-profile {
   display: flex;
   flex-direction: column;
@@ -445,7 +434,6 @@ body {
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
-/* Dashboard: Quick Stats */
 .quick-stats {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -490,7 +478,6 @@ body {
   font-weight: 500;
 }
 
-/* Dashboard: Actions */
 .actions-container {
   display: flex;
   flex-direction: column;
@@ -557,7 +544,6 @@ body {
   background-color: rgba(170, 221, 102, 0.3);
 }
 
-/* --- Enhanced Product Grid Container --- */
 .product-grid-container {
   background-color: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(4px);
@@ -608,7 +594,6 @@ body {
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
-/* --- Product Grid Layout --- */
 .product-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -627,7 +612,6 @@ body {
   }
 }
 
-/* --- Product Card --- */
 .product-card {
   background-color: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(4px);
@@ -818,7 +802,6 @@ body {
   background-color: var(--sage-green);
 }
 
-/* --- Loading States --- */
 .loading-message {
   text-align: center;
   padding: 2rem;
@@ -888,7 +871,6 @@ body {
   50% { opacity: 0.8; }
 }
 
-/* --- Error and Empty States --- */
 .error-message {
   text-align: center;
   padding: 3rem 2rem;
@@ -961,7 +943,6 @@ body {
   opacity: 0.8;
 }
 
-/* --- Eco Highlights Section --- */
 .eco-highlights {
   background-color: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(4px);
@@ -1017,7 +998,6 @@ body {
   line-height: 1.6;
 }
 
-/* --- Sustainability Stats --- */
 .sustainability-stats {
   background: linear-gradient(135deg, var(--evergreen), var(--coach-green));
   border-radius: 1.5rem;
@@ -1061,7 +1041,6 @@ body {
   opacity: 0.9;
 }
 
-/* --- Show More Mobile --- */
 .show-more-mobile {
   margin-top: 2rem;
   text-align: center;
@@ -1086,58 +1065,57 @@ body {
   box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.2);
 }
 
-/* --- Mobile Responsiveness --- */
 @media (max-width: 768px) {
   .search-dropdown-wrapper {
     margin: 0 10px;
   }
-  
+
   .search-dropdown-wrapper .search-suggestion-item {
     padding: 10px 12px;
   }
-  
+
   .search-dropdown-wrapper .suggestion-image {
     width: 40px;
     height: 40px;
   }
-  
+
   .product-grid-container {
     padding: 1.rem;
     margin-bottom: 1.5rem;
   }
-  
+
   .section-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 1rem;
   }
-  
+
   .section-title {
     font-size: 1.5rem;
   }
-  
+
   .view-all-button {
     display: none;
   }
-  
+
   .show-more-mobile {
     display: block;
   }
-  
+
   .product-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 1rem;
   }
-  
+
   .eco-highlights,
   .sustainability-stats {
     padding: 1.5rem;
   }
-  
+
   .benefit-card {
     padding: 1.5rem;
   }
-  
+
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 1.5rem;
@@ -1148,29 +1126,27 @@ body {
   .product-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .stats-grid {
     grid-template-columns: 1fr;
     gap: 1rem;
   }
-  
+
   .stat-number {
     font-size: 2rem;
   }
 }
 
-/* Add a subtle border to all eco-cards */
 .eco-card {
-  border: 1px solid #28a74533; /* Light green border */
+  border: 1px solid #28a74533; 
   border-radius: 8px; 
 }
 
-/* For the badge on the top-left of the image */
 .eco-leaf-badge {
   position: absolute;
   top: 10px;
   left: 10px;
-  background-color: #28a745; /* Eco-friendly green */
+  background-color: #28a745; 
   color: white;
   border-radius: 50%;
   width: 35px;
@@ -1180,23 +1156,22 @@ body {
   justify-content: center;
   font-size: 1.2rem;
   box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  z-index: 2; /* Ensure it's above the image */
+  z-index: 2; 
 }
 
-/* For the new eco-info section with tooltip */
 .eco-info {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #f0fff4; /* Very light green background */
+  background-color: #f0fff4; 
   border-radius: 6px;
   padding: 8px 12px;
-  cursor: help; /* Changes cursor to show it's interactive */
+  cursor: help; 
   border: 1px solid #d4edda;
 }
 
 .eco-info .eco-score {
-  color: #155724; /* Darker green */
+  color: #155724; 
   font-size: 0.9rem;
 }
 

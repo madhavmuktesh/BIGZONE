@@ -1,4 +1,3 @@
-// frontend1/src/pages/ProductPage.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -9,7 +8,6 @@ import EcoCartSummary from '../components/EcoCartSummary.jsx';
 import EcoToast from '../components/EcoToast.jsx';
 import '../styles/productmain.css';
 
-// ─── Breadcrumbs ──────────────────────────────────────────────────────────────
 const Breadcrumbs = ({ category, subcategory, productName }) => (
   <nav className="breadcrumbs-nav">
     <div className="container" style={{ paddingTop: '0.75rem', paddingBottom: '0.75rem' }}>
@@ -30,7 +28,6 @@ const Breadcrumbs = ({ category, subcategory, productName }) => (
   </nav>
 );
 
-// ─── FAQItem ──────────────────────────────────────────────────────────────────
 const FAQItem = ({ question, answer, isOpen, onClick }) => (
   <div className="faq-item">
     <button className="faq-button" onClick={onClick}>
@@ -43,7 +40,6 @@ const FAQItem = ({ question, answer, isOpen, onClick }) => (
   </div>
 );
 
-// ─── StickyCTA ────────────────────────────────────────────────────────────────
 const StickyCTA = ({ product, isVisible, onAddToCart, onBuyNow, buyNowLoading, addingToCart }) => {
   if (!product) return null;
   return (
@@ -68,7 +64,6 @@ const StickyCTA = ({ product, isVisible, onAddToCart, onBuyNow, buyNowLoading, a
   );
 };
 
-// ─── Inline ProductSummary (right column — name, price, stock, buttons only) ──
 const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingToCart }) => {
   const discountPct = product.originalPrice && product.originalPrice > product.productprice
     ? Math.round(((product.originalPrice - product.productprice) / product.originalPrice) * 100)
@@ -82,15 +77,12 @@ const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingT
   return (
     <div className="product-summary-panel">
 
-      {/* Brand */}
       {product.specifications?.brand && (
         <span className="product-header-brand">{product.specifications.brand}</span>
       )}
 
-      {/* Name */}
       <h1 className="product-title">{product.productname}</h1>
 
-      {/* Rating */}
       {product.reviewStats && (
         <div className="rating-section">
           <span className="stars">{renderStars(product.reviewStats.averageRating)}</span>
@@ -99,7 +91,6 @@ const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingT
         </div>
       )}
 
-      {/* Price */}
       <div className="pricing-block">
         <div className="price-display">
           <span className="current-price">₹{product.productprice.toLocaleString('en-IN')}</span>
@@ -113,7 +104,6 @@ const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingT
         <p className="taxes-info">Inclusive of all taxes</p>
       </div>
 
-      {/* Stock */}
       <div className="stock-status">
         <div className={`stock-indicator ${product.isInStock ? 'in-stock' : 'out-of-stock'}`}></div>
         <span className={product.isInStock ? 'stock-text' : ''} style={{ color: product.isInStock ? '#15803d' : '#dc2626', fontWeight: 500 }}>
@@ -123,14 +113,12 @@ const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingT
         </span>
       </div>
 
-      {/* Eco badge */}
       {(product.ecoScore ?? 0) > 0 && (
         <div className="eco-product-badge">
           🌿 Eco Friendly · +{product.ecoScore} eco points
         </div>
       )}
 
-      {/* Buttons */}
       <div className="action-buttons">
         <button
           className="btn-add-to-cart"
@@ -150,7 +138,6 @@ const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingT
         </button>
       </div>
 
-      {/* Trust badges */}
       <div className="additional-info">
         <span className="info-item">✓ Free Shipping</span>
         <span className="info-item">✓ 30-Day Returns</span>
@@ -161,7 +148,6 @@ const ProductSummary = ({ product, onAddToCart, onBuyNow, buyNowLoading, addingT
   );
 };
 
-// ─── Main ProductPage ─────────────────────────────────────────────────────────
 export default function ProductPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -181,7 +167,6 @@ export default function ProductPage() {
 
   const topRowRef = useRef(null);
 
-  // ── Fetch ──
   useEffect(() => {
     const fetchProduct = async () => {
       try {
@@ -199,7 +184,6 @@ export default function ProductPage() {
     fetchProduct();
   }, [id]);
 
-  // ── Sticky scroll ──
   useEffect(() => {
     const handleScroll = () => {
       if (topRowRef.current) {
@@ -210,7 +194,6 @@ export default function ProductPage() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // ── Add to cart ──
   const handleAddToCart = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to add items to cart!');
@@ -238,7 +221,6 @@ export default function ProductPage() {
     }
   };
 
-  // ── Buy Now ──
   const handleBuyNow = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to continue');
@@ -269,7 +251,6 @@ export default function ProductPage() {
     { q: "Is the product covered under warranty?",a: "Yes, all products come with a manufacturer warranty. Check specifications for details." },
   ];
 
-  // ── States ──
   if (loading) return (
     <div className="container" style={{ padding: '2rem', textAlign: 'center' }}><h2>Loading product...</h2></div>
   );
@@ -298,15 +279,12 @@ export default function ProductPage() {
 
       <main className="container">
 
-        {/* ── TOP ROW: Image | Summary ── */}
         <div className="product-page-grid" ref={topRowRef}>
 
-          {/* LEFT — images only */}
           <div className="product-left-col">
             <ImageGallery images={product.images} productName={product.productname} />
           </div>
 
-          {/* RIGHT — name, price, stock, buttons only */}
           <div className="product-right-col">
             <ProductSummary
               product={product}
@@ -318,16 +296,13 @@ export default function ProductPage() {
           </div>
         </div>
 
-        {/* ── BELOW: full-width sections ── */}
         <div className="details-layout">
 
-          {/* 1. Description */}
           <section className="section-card">
             <h2 className="section-title">Product Description</h2>
             <p className="product-description">{product.productdescription}</p>
           </section>
 
-          {/* 2. Specifications */}
           {product.specifications && Object.keys(product.specifications).length > 0 && (
             <section className="section-card">
               <h2 className="section-title">Specifications</h2>
@@ -345,7 +320,6 @@ export default function ProductPage() {
             </section>
           )}
 
-          {/* 3. Reviews */}
           <section className="section-card">
             <h2 className="section-title">Customer Reviews</h2>
 
@@ -388,7 +362,6 @@ export default function ProductPage() {
             </div>
           </section>
 
-          {/* 4. Eco summary (if eco product) */}
           {(product.ecoScore ?? 0) > 0 && (
             <EcoCartSummary
               items={[{
@@ -398,7 +371,6 @@ export default function ProductPage() {
             />
           )}
 
-          {/* 5. FAQs */}
           <section className="section-card">
             <h2 className="section-title">Frequently Asked Questions</h2>
             <div className="space-y-4">

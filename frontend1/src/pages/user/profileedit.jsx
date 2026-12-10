@@ -63,7 +63,6 @@ const EditProfile = () => {
     let updatedUser;
 
     try {
-      // ✅ updateUserProfileAPI instead of ApiService.updateUserProfile
       const profileUpdateResponse = await updateUserProfileAPI({
         fullname: formData.fullname,
         phoneNumber: formData.phoneNumber,
@@ -78,7 +77,6 @@ const EditProfile = () => {
 
       if (addressHasData) {
         if (formData.address._id) {
-          // ✅ updateUserAddressAPI instead of ApiService.updateUserAddress
           const addressResponse = await updateUserAddressAPI(
             formData.address._id,
             formData.address
@@ -87,7 +85,6 @@ const EditProfile = () => {
             updatedUser.profile.address = addressResponse.addresses;
           }
         } else {
-          // ✅ addUserAddressAPI instead of ApiService.addUserAddress
           const addressResponse = await addUserAddressAPI(formData.address);
           if (addressResponse.addresses) {
             updatedUser.profile.address = addressResponse.addresses;
@@ -120,7 +117,6 @@ const EditProfile = () => {
       uploadFormData.append('profilePhoto', file);
 
       try {
-        // ✅ uploadProfilePhotoAPI instead of ApiService.uploadProfilePhoto
         const response = await uploadProfilePhotoAPI(uploadFormData);
         setProfilePhotoUrl(response.profilePhoto.url);
         setUser(prevUser => ({

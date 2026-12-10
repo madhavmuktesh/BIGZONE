@@ -83,7 +83,6 @@ const ProductDetailPage = () => {
     setQuantity((prev) => Math.max(1, Math.min(prev + delta, maxQty)));
   };
 
-  // ✅ Now uses CartContext instead of direct API call
   const handleAddToCart = async () => {
     if (!product) return;
 

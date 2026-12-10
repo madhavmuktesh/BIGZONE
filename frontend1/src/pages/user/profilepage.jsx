@@ -4,12 +4,11 @@ import '../../styles/profilepage.css';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
-// ─── Eco Score Badge ──────────────────────────────────────────────────────────
 const EcoScoreBadge = ({ score }) => {
   const getColor = (s) => {
-    if (s >= 70) return '#01696f';   // teal — high
-    if (s >= 40) return '#d19900';   // gold — medium
-    return '#964219';                // warning — low
+    if (s >= 70) return '#01696f';
+    if (s >= 40) return '#d19900';
+    return '#964219';
   };
 
   const getLabel = (s) => {
@@ -27,14 +26,12 @@ const EcoScoreBadge = ({ score }) => {
   return (
     <div className="eco-badge-wrapper">
       <svg width="100" height="100" viewBox="0 0 100 100">
-        {/* background track */}
         <circle
           cx="50" cy="50" r={radius}
           fill="none"
           stroke="var(--color-surface-offset)"
           strokeWidth="8"
         />
-        {/* progress arc */}
         <circle
           cx="50" cy="50" r={radius}
           fill="none"
@@ -58,7 +55,6 @@ const EcoScoreBadge = ({ score }) => {
   );
 };
 
-// ─── Action Tile (unchanged) ──────────────────────────────────────────────────
 const ActionTile = ({ tone = 'primary', title, description, onClick, icon, disabled = false }) => (
   <button
     type="button"
@@ -83,7 +79,6 @@ const ActionTile = ({ tone = 'primary', title, description, onClick, icon, disab
   </button>
 );
 
-// ─── Profile Page ─────────────────────────────────────────────────────────────
 const ProfilePage = () => {
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
@@ -101,12 +96,10 @@ const ProfilePage = () => {
       : 'U';
   }, [user]);
 
-  // ✅ Eco stats derived from user object
   const ecoStats = useMemo(() => ({
     totalEcoScore: user?.ecoStats?.totalEcoScore || 0,
     totalCo2SavedKg: user?.ecoStats?.totalCo2SavedKg || 0,
     ecoOrderCount: user?.ecoStats?.ecoOrderCount || 0,
-    // Average eco score across all eco orders
     avgEcoScore: user?.ecoStats?.ecoOrderCount > 0
       ? Math.round((user.ecoStats.totalEcoScore / user.ecoStats.ecoOrderCount))
       : 0,
@@ -173,7 +166,6 @@ const ProfilePage = () => {
     <div className="profile-body">
 
       <main className="main-container">
-        {/* ── Hero ── */}
         <section className="profile-hero card card-hover">
           <div className="profile-hero-top">
             <div className="profile-avatar-wrapper">
@@ -234,7 +226,6 @@ const ProfilePage = () => {
           </div>
         </section>
 
-        {/* ✅ ── Eco Impact Section ── */}
         <section className="card card-hover eco-impact-card">
           <h3 className="card-title">🌿 Your Eco Impact</h3>
           <p className="section-copy">
@@ -279,7 +270,6 @@ const ProfilePage = () => {
           )}
         </section>
 
-        {/* ── Grid (unchanged) ── */}
         <section className="profile-grid">
           <div className="profile-column">
             <div className="card card-hover">

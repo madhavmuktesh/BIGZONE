@@ -1,4 +1,3 @@
-// src/services/api.js
 
 
 const API_BASE_URL =
@@ -33,9 +32,6 @@ const authenticatedFetch = async (url, options = {}) => {
   }
 };
 
-// ─────────────────────────────────────────
-// AUTH & USER
-// ─────────────────────────────────────────
 
 export const loginAPI = (credentials) =>
   authenticatedFetch(`${API_BASE_URL}/users/login`, {
@@ -79,9 +75,6 @@ export const updateUserAddressAPI = (addressId, addressData) =>
     body: JSON.stringify(addressData),
   });
 
-// ─────────────────────────────────────────
-// PRODUCTS
-// ─────────────────────────────────────────
 
 export const fetchAllProductsAPI = () =>
   authenticatedFetch(`${API_BASE_URL}/products/`);
@@ -109,9 +102,6 @@ export const deleteProductAPI = (productId) =>
 export const fetchUserProductsAPI = (userId) =>
   authenticatedFetch(`${API_BASE_URL}/products/user/${userId}`);
 
-// ─────────────────────────────────────────
-// ECOZONE
-// ─────────────────────────────────────────
 
 export const fetchEcoProductsAPI = () =>
   authenticatedFetch(`${API_BASE_URL}/products/ecozone`);
@@ -119,9 +109,6 @@ export const fetchEcoProductsAPI = () =>
 export const fetchEcoProductByIdAPI = (productId) =>
   authenticatedFetch(`${API_BASE_URL}/products/ecozone/${productId}`);
 
-// ─────────────────────────────────────────
-// CART
-// ─────────────────────────────────────────
 
 export const fetchCartAPI = () =>
   authenticatedFetch(`${API_BASE_URL}/cart/`);
@@ -148,9 +135,6 @@ export const clearCartAPI = () =>
     method: 'DELETE',
   });
 
-// ─────────────────────────────────────────
-// REVIEWS
-// ─────────────────────────────────────────
 
 export const addProductReviewAPI = (productId, reviewData) =>
   authenticatedFetch(`${API_BASE_URL}/products/${productId}/reviews`, {

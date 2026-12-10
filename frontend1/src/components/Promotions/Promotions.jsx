@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { promotionsData } from './promotionsData';
 import "../Promotions/Promotions.css"
-// NEW: Live ticking countdown timer component
 const LiveCountdown = ({ hours, minutes }) => {
     const [secondsLeft, setSecondsLeft] = useState((hours * 3600) + (minutes * 60));
 
@@ -17,7 +16,6 @@ const LiveCountdown = ({ hours, minutes }) => {
     const m = Math.floor((secondsLeft % 3600) / 60);
     const s = secondsLeft % 60;
 
-    // Formatting to ensure double digits (e.g., 09s instead of 9s)
     const format = (num) => num.toString().padStart(2, '0');
 
     return (
@@ -42,7 +40,6 @@ const Promotions = () => {
                             <p className="promotion-description">{promo.description}</p>
                             
                             <div className="promotion-footer">
-                                {/* FIXED: Render live timer if it's the Flash Sale */}
                                 <span className="promotion-time">
                                     {promo.title === "Flash Sale" ? (
                                         <LiveCountdown hours={2} minutes={45} />

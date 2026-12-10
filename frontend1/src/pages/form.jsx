@@ -44,7 +44,6 @@ const ProductUploadForm = () => {
     const [tagInput, setTagInput] = useState('');
     const [uploadProgress, setUploadProgress] = useState(0);
 
-    // ── EDIT MODE: Fetch existing product data ───────────────────────────────
     useEffect(() => {
         if (!isEditMode) return;
 
@@ -109,7 +108,6 @@ const ProductUploadForm = () => {
 
         fetchProduct();
         }, [productId, isEditMode, navigate]);
-    // ────────────────────────────────────────────────────────────────────────
 
     const categories = [
         'Smartphones', 'Electronics', 'Clothing', 'Books', 'Home & Kitchen',
@@ -402,7 +400,6 @@ const ProductUploadForm = () => {
         });
     };
 
-    // ── MAIN SUBMIT — branches into EDIT (PATCH) or CREATE (POST) ──────────
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -575,7 +572,6 @@ const ProductUploadForm = () => {
             setTimeout(() => setUploadProgress(0), 2000);
         }
         };
-    // ────────────────────────────────────────────────────────────────────────
 
     return (
         <div className="form-container">
@@ -596,7 +592,6 @@ const ProductUploadForm = () => {
                 )}
             </div>
 
-            {/* Loading overlay while fetching product data in edit mode */}
             {isEditMode && isLoading && uploadProgress === 0 && (
                 <div style={{ textAlign: 'center', padding: '3rem', fontSize: '1.1rem', color: '#6b7280' }}>
                     <i className="fas fa-spinner fa-spin" style={{ marginRight: '0.5rem' }}></i>
@@ -604,7 +599,6 @@ const ProductUploadForm = () => {
                 </div>
             )}
 
-            {/* Upload Progress Bar */}
             {isLoading && uploadProgress > 0 && (
                 <div className="progress-container" style={{ margin: '1rem 0' }}>
                     <div className="progress-bar" style={{ width: '100%', backgroundColor: '#e5e7eb', borderRadius: '0.5rem', height: '0.5rem' }}>
@@ -625,7 +619,6 @@ const ProductUploadForm = () => {
                 </div>
             )}
 
-            {/* Product Tabs — only shown in create mode */}
             {!isEditMode && (
                 <div className="product-tabs">
                     {products.map((product, index) => (
@@ -679,7 +672,6 @@ const ProductUploadForm = () => {
                     </div>
                 )}
 
-                {/* Product Information */}
                 <div className="form-section">
                     <h2 className="section-title">
                         <i className="fas fa-info-circle"></i> Product Information
@@ -789,7 +781,6 @@ const ProductUploadForm = () => {
                     </div>
                 </div>
 
-                {/* Pricing */}
                 <div className="form-section">
                     <h2 className="section-title">
                         <i className="fas fa-dollar-sign"></i> Pricing
@@ -833,7 +824,6 @@ const ProductUploadForm = () => {
                     </div>
                 </div>
 
-                {/* Images */}
                 <div className="form-section">
                     <h2 className="section-title">
                         <i className="fas fa-images"></i> Product Images <span className="required">*</span>
@@ -864,7 +854,6 @@ const ProductUploadForm = () => {
                             <div className="image-list">
                                 {currentProduct.images.map((image, index) => (
                                     <div key={index} className="image-item">
-                                        {/* Badge for existing vs new images in edit mode */}
                                         {isEditMode && (
                                             <div style={{
                                                 fontSize: '0.65rem',
@@ -905,7 +894,6 @@ const ProductUploadForm = () => {
                     </div>
                 </div>
 
-                {/* Specifications */}
                 <div className="form-section">
                     <h2 className="section-title">
                         <i className="fas fa-cogs"></i> Specifications
@@ -1027,7 +1015,6 @@ const ProductUploadForm = () => {
                     </div>
                 </div>
 
-                {/* Stock Management */}
                 <div className="form-section">
                     <h2 className="section-title">
                         <i className="fas fa-boxes"></i> Stock Management
@@ -1068,7 +1055,6 @@ const ProductUploadForm = () => {
                     </div>
                 )}
 
-                {/* Form Actions */}
                 <div className={`form-actions ${isLoading ? 'loading' : ''}`}>
                     <button
                         type="button"

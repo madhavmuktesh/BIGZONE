@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
 const ResetPassword = () => {
-    // This grabs the token parameter from the URL
     const { token } = useParams(); 
     const navigate = useNavigate();
     
@@ -35,7 +34,6 @@ const ResetPassword = () => {
 
             if (response.ok && data.success) {
                 toast.success("Password reset successfully!");
-                // Give the toast a second to show before navigating
                 setTimeout(() => {
                     navigate('/login');
                 }, 2000);

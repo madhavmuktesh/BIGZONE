@@ -36,7 +36,6 @@ const Slide = ({ slide, isActive }) => {
                     <article className={`hero-carousel-article ${isActive ? 'active' : ''}`}>
                         <h2 className="hero-carousel-title">{slide.title}</h2>
                         <div className="hero-carousel-button-wrapper">
-                            {/* Make the button navigate to the specific category search */}
                             <button 
                                 className="hero-carousel-button"
                                 onClick={() => navigate(slide.link)}

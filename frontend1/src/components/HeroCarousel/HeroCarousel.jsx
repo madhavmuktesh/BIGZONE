@@ -3,7 +3,6 @@ import Slide from './Slide';
 import "./herocarousel.css"
 
 const HeroCarousel = () => {
-    // We added the exact search paths to each slide's data
     const slides = [
         {
             title: "Discover Our New Electronics Collection",
@@ -37,7 +36,6 @@ const HeroCarousel = () => {
 
     return (
         <section className="hero-carousel-wrapper" style={{ overflow: 'hidden', width: '100%', position: 'relative' }}>
-            {/* Using a bulletproof CSS percentage transform instead of offsetWidth pixels */}
             <div 
                 className="hero-carousel-track" 
                 style={{ 

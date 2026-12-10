@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-// Use your standard authentication styling if you have a specific CSS file for login/register
-//import '../styles/auth.css'; 
 
 const ForgotPassword = () => {
     const navigate = useNavigate();

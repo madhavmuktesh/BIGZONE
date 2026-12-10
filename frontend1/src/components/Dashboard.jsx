@@ -1,11 +1,9 @@
-// src/components/Dashboard.js
 import React from 'react';
-import { UserIcon, StarIcon, CheckCircleIcon, HeartIcon, GlobeIcon, RefreshIcon } from './Icons'; // We'll create this file next
+import { UserIcon, StarIcon, CheckCircleIcon, HeartIcon, GlobeIcon, RefreshIcon } from './Icons';
 
 const Dashboard = () => {
   return (
     <div className="dashboard">
-      {/* Left: User Profile & Progress */}
       <div className="user-profile">
         <div className="profile-avatar-wrapper">
           <div className="profile-avatar">
@@ -28,7 +26,6 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Center: Quick Stats */}
       <div className="quick-stats">
         <StatCard icon={<StarIcon />} value="847" label="Eco Points" />
         <StatCard icon={<CheckCircleIcon />} value="23" label="Orders" />
@@ -36,7 +33,6 @@ const Dashboard = () => {
         <StatCard icon={<GlobeIcon />} value="92" label="CO₂ Saved" />
       </div>
 
-      {/* Right: Recent Activity & Achievements */}
       <div className="actions-container">
         <div className="action-card">
           <h4><StarIcon /> Recent Achievement</h4>
@@ -54,7 +50,6 @@ const Dashboard = () => {
   );
 };
 
-// Helper component for stat cards
 const StatCard = ({ icon, value, label }) => (
   <div className="stat-card">
     <div className="stat-icon">{icon}</div>

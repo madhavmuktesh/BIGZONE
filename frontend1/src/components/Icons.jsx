@@ -1,9 +1,6 @@
-// src/components/Icons.js
-// This file centralizes all SVGs for easier management.
 
 import React from 'react';
 
-// --- Icons from HomePage ---
 
 export const UserIcon = (props) => (
   <svg fill="currentColor" viewBox="0 0 24 24" {...props}>
@@ -30,7 +27,6 @@ export const RefreshIcon = (props) => (
 );
 
 
-// --- Icons from ProductDetailPage & Header ---
 
 export const ChevronLeftIcon = (props) => (
     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}>
@@ -81,7 +77,6 @@ export const LeafIcon = (props) => (
 );
 
 
-// --- NEW ICONS FOR THE CART PAGE ---
 
 export const MinusIcon = (props) => (
     <svg className="w-4 h-4 text-evergreen" fill="none" stroke="currentColor" viewBox="0 0 24 24" {...props}>

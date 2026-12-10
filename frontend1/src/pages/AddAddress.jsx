@@ -3,7 +3,6 @@ import '../styles/AddAddressPage.css';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 
-// Reusable FormField component
 const FormField = ({ id, label, value, onChange, onFocus, onBlur, isFocused, children, ...props }) => {
   const wrapperClasses = [
     'address-form-field-wrapper',
@@ -34,9 +33,7 @@ const AddAddressPage = () => {
   const { id } = useParams();
   const isEditMode = Boolean(id);
 
-  // Fixed: Use import.meta.env for Vite or hardcode for immediate fix
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-  // OR use: const API_BASE = 'http://localhost:5000/api/v1';
 
   const [formData, setFormData] = useState({
     country: 'IN',
@@ -55,7 +52,6 @@ const AddAddressPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Load draft initially (only for new mode)
   useEffect(() => {
     if (!isEditMode) {
       try {
@@ -70,7 +66,6 @@ const AddAddressPage = () => {
     }
   }, [isEditMode]);
 
-  // If edit mode, fetch address and prefill
   useEffect(() => {
     if (!isEditMode) return;
 
@@ -208,7 +203,7 @@ const AddAddressPage = () => {
 
   return (
     <div className="address-page-background">
-      <nav className="address-header-nav">{/* header if any */}</nav>
+      <nav className="address-header-nav"></nav>
 
       <main className="address-container address-main-container">
         <div className="address-breadcrumb">
@@ -373,7 +368,7 @@ const AddAddressPage = () => {
           </form>
         </div>
 
-        <div className="address-info-box">{/* Address Tips content */}</div>
+        <div className="address-info-box"></div>
       </main>
     </div>
   );

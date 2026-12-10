@@ -1,6 +1,3 @@
-
-
-/* ─── Tokens ──────────────────────────────────────────────────────────────── */
 :root {
   --font-base: 'Inter', 'DM Sans', sans-serif;
   --bg-page: #f6f8fb;
@@ -39,8 +36,6 @@
   --transition: all 0.2s ease;
 }
 
-
-/* ─── Reset ───────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
@@ -66,8 +61,6 @@ textarea:focus-visible {
   box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.12);
 }
 
-
-/* ─── Layout Utils ────────────────────────────────────────────────────────── */
 .container {
   max-width: 80rem;
   margin-inline: auto;
@@ -88,8 +81,6 @@ textarea:focus-visible {
 .gap-8 { gap: 2rem; }
 .hidden { display: none; }
 
-
-/* ─── Page Layout (legacy — kept for other pages) ─────────────────────────── */
 .main-layout {
   display: grid;
   grid-template-columns: 1fr;
@@ -106,12 +97,6 @@ textarea:focus-visible {
   gap: 2rem;
 }
 
-
-/* ─── Product Page Grid ───────────────────────────────────────────────────── */
-/*
-  TOP ROW:  [Images] | [Name, Price, Stock, Buttons]
-  BELOW:    Description → Specs → Reviews → Eco → FAQs  (full width)
-*/
 .product-page-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -125,12 +110,10 @@ textarea:focus-visible {
   }
 }
 
-/* Left col — images only */
 .product-left-col {
   min-width: 0;
 }
 
-/* Right col — summary panel only, sticky on desktop */
 .product-right-col {
   min-width: 0;
   display: flex;
@@ -148,8 +131,6 @@ textarea:focus-visible {
   .product-right-col::-webkit-scrollbar { display: none; }
 }
 
-
-/* ─── Product Summary Panel (right column card) ───────────────────────────── */
 .product-summary-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -161,8 +142,6 @@ textarea:focus-visible {
   gap: 1.25rem;
 }
 
-
-/* ─── Breadcrumbs ─────────────────────────────────────────────────────────── */
 .breadcrumbs-nav {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
@@ -182,8 +161,6 @@ textarea:focus-visible {
 .breadcrumbs-list .current-page { color: var(--text-main); font-weight: 500; }
 .breadcrumbs-separator { color: #9ca3af; }
 
-
-/* ─── ImageGallery ────────────────────────────────────────────────────────── */
 .image-gallery,
 .image-gallery-container {
   display: flex;
@@ -192,7 +169,6 @@ textarea:focus-visible {
   align-items: flex-start;
 }
 
-/* Thumbnail strip — vertical on left */
 .thumbnail-gallery,
 .thumbnail-list {
   display: flex;
@@ -225,7 +201,6 @@ textarea:focus-visible {
   box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2);
 }
 
-/* Main image area */
 .main-image-container {
   flex: 1;
   position: relative;
@@ -255,7 +230,6 @@ textarea:focus-visible {
   cursor: zoom-out;
 }
 
-/* Prev / Next nav buttons inside ImageGallery */
 .main-image-container button {
   position: absolute;
   top: 50%;
@@ -293,8 +267,6 @@ textarea:focus-visible {
   }
 }
 
-
-/* ─── ProductInfo (legacy component classes) ──────────────────────────────── */
 .product-info-container,
 .product-info {
   display: flex;
@@ -337,8 +309,6 @@ textarea:focus-visible {
 }
 .share-button svg { width: 1.25rem; height: 1.25rem; }
 
-
-/* ─── Product Title / Brand / Description ─────────────────────── */
 .product-title {
   font-size: 1.5rem;
   font-weight: 700;
@@ -365,8 +335,6 @@ textarea:focus-visible {
   margin-bottom: 0.25rem;
 }
 
-
-/* ─── Eco Badges ──────────────────────────────────────────────────────────── */
 .eco-product-badge {
   display: inline-flex;
   align-items: center;
@@ -392,8 +360,6 @@ textarea:focus-visible {
   vertical-align: middle;
 }
 
-
-/* ─── Price ───────────────────────────────────────────────────────────────── */
 .price-section,
 .pricing-block {
   background: var(--bg-surface);
@@ -439,8 +405,6 @@ textarea:focus-visible {
   margin: 0;
 }
 
-
-/* ─── Rating ──────────────────────────────────────────────────────────────── */
 .rating-section {
   display: flex;
   align-items: center;
@@ -468,8 +432,6 @@ textarea:focus-visible {
 .rating-reviews-link:hover,
 .review-count:hover { text-decoration: underline; }
 
-
-/* ─── Key Highlights ──────────────────────────────────────────────────────── */
 .key-highlights { display: flex; flex-direction: column; gap: 0.75rem; }
 
 .highlights-grid {
@@ -498,8 +460,6 @@ textarea:focus-visible {
 }
 .highlight-icon svg { width: 1rem; height: 1rem; }
 
-
-/* ─── Stock ───────────────────────────────────────────────────────────────── */
 .stock-info { display: flex; flex-direction: column; gap: 0.5rem; }
 
 .stock-status {
@@ -522,8 +482,6 @@ textarea:focus-visible {
 
 .stock-text { color: #15803d; font-weight: 500; }
 
-
-/* ─── Pincode ─────────────────────────────────────────────────────────────── */
 .pincode-checker { display: flex; gap: 0.5rem; }
 .pincode-input {
   flex: 1;
@@ -547,8 +505,6 @@ textarea:focus-visible {
   gap: 0.5rem;
 }
 
-
-/* ─── Specifications ──────────────────────────────────────────────────────── */
 .specifications { display: flex; flex-direction: column; gap: 0.75rem; }
 
 .specs-grid {
@@ -583,7 +539,6 @@ textarea:focus-visible {
   font-weight: 500;
 }
 
-/* Specs table variant */
 .specs-table {
   width: 100%;
   font-size: 0.875rem;
@@ -601,8 +556,6 @@ textarea:focus-visible {
 }
 .specs-table .spec-value { color: var(--text-muted); }
 
-
-/* ─── Quantity Stepper ────────────────────────────────────────────────────── */
 .quantity-stepper {
   display: flex;
   align-items: center;
@@ -634,8 +587,6 @@ textarea:focus-visible {
   color: var(--text-main);
 }
 
-
-/* ─── Buttons ─────────────────────────────────────────────────────────────── */
 .cta-buttons,
 .action-buttons {
   display: flex;
@@ -654,7 +605,6 @@ textarea:focus-visible {
   font-size: 0.95rem;
 }
 
-/* Add to Cart — yellow */
 .btn-add-to-cart,
 .add-to-cart-button {
   width: 100%;
@@ -681,7 +631,6 @@ textarea:focus-visible {
   transform: none;
 }
 
-/* Buy Now — orange */
 .btn-buy-now {
   width: 100%;
   background: #f97316;
@@ -705,7 +654,6 @@ textarea:focus-visible {
   transform: none;
 }
 
-/* Primary — teal */
 .btn-primary {
   background: var(--primary);
   color: #fff;
@@ -721,8 +669,6 @@ textarea:focus-visible {
   transform: translateY(-1px);
 }
 
-
-/* ─── Additional Info (trust badges row) ──────────────────────────────────── */
 .additional-info {
   display: flex;
   flex-wrap: wrap;
@@ -741,8 +687,6 @@ textarea:focus-visible {
 }
 .info-item svg { width: 0.9rem; height: 0.9rem; color: var(--success); }
 
-
-/* ─── Section Card ────────────────────────────────────────────────────────── */
 .section-card {
   background: var(--bg-surface);
   border-radius: var(--radius-md);
@@ -758,11 +702,8 @@ textarea:focus-visible {
   margin: 0 0 1rem;
 }
 
-
-/* ─── Reviews ─────────────────────────────────────────────────────────────── */
 .reviews-section { display: flex; flex-direction: column; gap: 1.5rem; }
 
-/* Review summary bar (score + total at the top of reviews section) */
 .review-summary-bar {
   display: flex;
   align-items: center;
@@ -787,7 +728,6 @@ textarea:focus-visible {
   margin: 0;
 }
 
-/* Review write form */
 .review-form {
   display: flex;
   flex-direction: column;
@@ -903,8 +843,6 @@ textarea:focus-visible {
   color: var(--text-muted);
 }
 
-
-/* ─── FAQ ─────────────────────────────────────────────────────────────────── */
 .faq-item {
   border-bottom: 1px solid var(--border);
   padding-bottom: 1rem;
@@ -942,8 +880,6 @@ textarea:focus-visible {
   line-height: 1.6;
 }
 
-
-/* ─── Sticky CTA (mobile only) ────────────────────────────────────────────── */
 .sticky-cta {
   position: fixed;
   bottom: 0; left: 0; right: 0;
@@ -971,9 +907,6 @@ textarea:focus-visible {
   width: auto;
 }
 
-
-/* ─── Eco Components ──────────────────────────────────────────────────────── */
-/* Toast popup */
 .eco-toast {
   position: fixed;
   bottom: 24px; right: 24px;
@@ -997,7 +930,6 @@ textarea:focus-visible {
 .eco-toast__title { font-weight: 600; font-size: 0.875rem; margin-bottom: 2px; }
 .eco-toast__body  { font-size: 0.75rem; opacity: 0.75; }
 
-/* Eco impact summary card (cart / checkout / product page) */
 .eco-impact-summary {
   background: linear-gradient(135deg, #0f2d1f, #1a4a2e);
   border-radius: var(--radius-md);
@@ -1023,8 +955,6 @@ textarea:focus-visible {
 .eco-stat__label { font-size: 0.7rem; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
 .eco-stat__divider { width: 1px; height: 36px; background: rgba(255,255,255,0.15); }
 
-
-/* ─── Reduced Motion ──────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

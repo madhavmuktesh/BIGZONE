@@ -31,7 +31,6 @@ export const CartProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // ✅ Added clearError
   const clearError = useCallback(() => setError(null), []);
 
   const fetchCart = useCallback(async () => {
@@ -45,7 +44,7 @@ export const CartProvider = ({ children }) => {
       const response = await fetchCartAPI();
       setCart(response?.cart ?? { items: [], totalPrice: 0 });
     } catch (err) {
-      setError(err.message); // ✅ raw message
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -67,7 +66,7 @@ export const CartProvider = ({ children }) => {
         await fetchCart();
         return { success: true };
       } catch (err) {
-        setError(err.message); // ✅ raw message — shows exact backend error
+        setError(err.message);
         throw err;
       } finally {
         setLoading(false);
@@ -87,7 +86,7 @@ export const CartProvider = ({ children }) => {
         await removeItemFromCartAPI(productId);
         await fetchCart();
       } catch (err) {
-        setError(err.message); // ✅ raw message
+        setError(err.message);
         throw err;
       } finally {
         setLoading(false);
@@ -107,7 +106,7 @@ export const CartProvider = ({ children }) => {
         await updateItemQuantityAPI(productId, quantity);
         await fetchCart();
       } catch (err) {
-        setError(err.message); // ✅ raw message
+        setError(err.message);
         throw err;
       } finally {
         setLoading(false);
@@ -126,7 +125,7 @@ export const CartProvider = ({ children }) => {
       await clearCartAPI();
       await fetchCart();
     } catch (err) {
-      setError(err.message); // ✅ raw message
+      setError(err.message);
       throw err;
     } finally {
       setLoading(false);
@@ -152,7 +151,7 @@ export const CartProvider = ({ children }) => {
       removeItemFromCart,
       updateItemQuantity,
       clearCart,
-      clearError, // ✅ added
+      clearError,
     }),
     [
       cart,
@@ -165,7 +164,7 @@ export const CartProvider = ({ children }) => {
       removeItemFromCart,
       updateItemQuantity,
       clearCart,
-      clearError, // ✅ added
+      clearError,
     ]
   );
 

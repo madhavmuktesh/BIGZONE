@@ -1,4 +1,3 @@
-// components/EcoToast.jsx
 import { useEffect, useState } from "react";
 
 export default function EcoToast({ product }) {

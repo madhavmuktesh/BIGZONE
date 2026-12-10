@@ -1,4 +1,3 @@
-// src/components/ProductGrid.js
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import ProductCard from './ProductCard';
@@ -13,7 +12,6 @@ const ProductGrid = ({
 }) => {
   const navigate = useNavigate();
 
-  // Handle loading state
   if (loading) {
     return (
       <div className="product-grid-container">
@@ -23,7 +21,6 @@ const ProductGrid = ({
           <p>Loading eco-friendly products...</p>
         </div>
         <div className="product-grid loading">
-          {/* Show skeleton cards while loading */}
           {Array.from({ length: 8 }).map((_, index) => (
             <div key={index} className="product-card skeleton">
               <div className="skeleton-image"></div>
@@ -40,7 +37,6 @@ const ProductGrid = ({
     );
   }
 
-  // Handle error state
   if (error) {
     return (
       <div className="product-grid-container">
@@ -60,7 +56,6 @@ const ProductGrid = ({
     );
   }
 
-  // Handle empty products
   if (!products || products.length === 0) {
     return (
       <div className="product-grid-container">
@@ -75,7 +70,6 @@ const ProductGrid = ({
     );
   }
 
-  // Limit products displayed
   const displayProducts = products.slice(0, maxDisplay);
   const totalProducts = products.length;
 
@@ -102,7 +96,6 @@ const ProductGrid = ({
         ))}
       </div>
 
-      {/* Show more button for mobile */}
       {showViewAll && totalProducts > maxDisplay && (
         <div className="show-more-mobile">
           <button 
