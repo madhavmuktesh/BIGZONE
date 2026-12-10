@@ -251,7 +251,7 @@ orderSchema.virtual("canBeCancelled").get(function () {
   return ["pending", "confirmed", "processing"].includes(this.orderStatus);
 });
 
-orderSchema.pre("save", function (next) {
+orderSchema.pre("save", function () {
   if (this.isNew && (!this.statusHistory || this.statusHistory.length === 0)) {
     this.statusHistory = [
       {
@@ -287,8 +287,6 @@ orderSchema.pre("save", function (next) {
         break;
     }
   }
-
-  next();
 });
 
 export const Order = mongoose.model("Order", orderSchema);
