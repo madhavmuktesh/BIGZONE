@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
+import compression from "compression";
 import mongoose from "mongoose";
 import connectDB from "./config/db.js";
 import { apiLimiter } from "./middlewares/rateLimiter.js";
@@ -49,7 +50,10 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
 };
 
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
+
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 
 app.get(`${API_PREFIX}/health`, (_req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
@@ -63,13 +67,16 @@ app.get("/", (_req, res) => {
   res.status(200).json({ success: true, message: "BIGZONE Backend API is running" });
 });
 
-app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(morgan(isProduction ? "combined" : "dev"));
+morgan.token("safe-url", (req) => req.originalUrl.replace(/(reset-password\/)[^/?#]+/i, "$1[redacted]"));
+const accessLogFormat = isProduction
+  ? ':remote-addr ":method :safe-url HTTP/:http-version" :status :res[content-length] - :response-time ms'
+  : ":method :safe-url :status :response-time ms";
+app.use(morgan(accessLogFormat, { skip: (req) => req.path === `${API_PREFIX}/health` }));
 app.use(cors(corsOptions));
 app.use("/api/", apiLimiter);
+app.use(compression());
 
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
 
 app.use(`${API_PREFIX}/users`, userRoutes);
@@ -111,20 +118,39 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ success: false, message: message || "Something went wrong" });
 });
 
+const SHUTDOWN_TIMEOUT_MS = 10000;
+
 const start = async () => {
   await connectDB();
+
   const server = app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}${API_PREFIX}`);
   });
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
+  server.requestTimeout = 120000;
 
-  const shutdown = () => {
+  let shuttingDown = false;
+  const shutdown = (code = 0) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
     server.close(async () => {
-      await mongoose.connection.close();
-      process.exit(0);
+      await mongoose.connection.close().catch(() => {});
+      process.exit(code);
     });
   };
-  process.on("SIGTERM", shutdown);
-  process.on("SIGINT", shutdown);
+
+  process.on("SIGTERM", () => shutdown(0));
+  process.on("SIGINT", () => shutdown(0));
+  process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled rejection:", reason);
+    shutdown(1);
+  });
+  process.on("uncaughtException", (error) => {
+    console.error("Uncaught exception:", error);
+    shutdown(1);
+  });
 };
 
 start();

@@ -14,7 +14,7 @@ import {
 } from "../controllers/user.controller.js";
 import { isAuthenticated, requireRole } from "../middlewares/isAuthenticated.js";
 import upload, { cleanupFiles, handleMulterError } from "../middlewares/multer.js";
-import { authLimiter } from "../middlewares/rateLimiter.js";
+import { authLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 
 const router = express.Router();
 
@@ -31,6 +31,7 @@ router.get("/profile", getProfile);
 router.put("/profile", updateProfile);
 router.put(
   "/profile-photo",
+  uploadLimiter,
   upload.single("profilePhoto"),
   handleMulterError,
   cleanupFiles,

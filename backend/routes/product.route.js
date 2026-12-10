@@ -24,6 +24,7 @@ import {
   validateProductInput,
   validateIdParam,
 } from "../middlewares/validation.js";
+import { uploadLimiter } from "../middlewares/rateLimiter.js";
 
 const router = express.Router();
 
@@ -38,6 +39,7 @@ router.get("/user/:userId", isAuthenticated, validateIdParam("userId"), getUserP
 router.post(
   "/create",
   isAuthenticated,
+  uploadLimiter,
   upload.array("images", 10),
   handleMulterError,
   cleanupFiles,
@@ -48,6 +50,7 @@ router.post(
 router.post(
   "/bulk-create",
   isAuthenticated,
+  uploadLimiter,
   bulkUpload.any(),
   handleMulterError,
   cleanupFiles,
@@ -80,6 +83,7 @@ router
   .get(validateIdParam(), getSingleProduct)
   .put(
     isAuthenticated,
+    uploadLimiter,
     validateIdParam(),
     upload.array("images", 10),
     handleMulterError,

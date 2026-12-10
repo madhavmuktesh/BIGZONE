@@ -9,7 +9,7 @@ fs.mkdirSync(uploadsDir, { recursive: true });
 const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_FILES = 10;
-const MAX_BULK_FILES = 100;
+const MAX_BULK_FILES = 20;
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadsDir),

@@ -19,7 +19,9 @@ const PHONE_REGEX = /^\d{10}$/;
 
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 
-const isValidPassword = (password) => typeof password === "string" && password.length >= 6;
+const isValidPassword = (password) => typeof password === "string" && password.length >= 6 && password.length <= 128;
+
+const allStrings = (...values) => values.every((value) => typeof value === "string");
 
 const publicUser = (user) => ({
   _id: user._id,
@@ -47,6 +49,9 @@ const sendTokenResponse = (user, statusCode, res, message) => {
 export const register = asyncHandler(async (req, res) => {
   const { fullname, email, phoneNumber, password, role } = req.body;
 
+  if (!allStrings(fullname, email, phoneNumber, password)) {
+    return fail(res, 400, "Name, email, phone number and password must be text.");
+  }
   if (!fullname?.trim()) return fail(res, 400, "Full name is required.");
   if (!email?.trim()) return fail(res, 400, "Email is required.");
   if (!EMAIL_REGEX.test(email.trim())) return fail(res, 400, "Please provide a valid email address.");
@@ -76,10 +81,13 @@ export const register = asyncHandler(async (req, res) => {
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  if (!email?.trim() || !password) return fail(res, 400, "Email and password are required.");
+  if (!allStrings(email, password) || !email.trim() || !password) {
+    return fail(res, 400, "Email and password are required.");
+  }
 
   const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
-  if (!user || !(await user.comparePassword(password))) {
+  const passwordMatches = user ? await user.comparePassword(password) : await User.burnPasswordCheck(password);
+  if (!user || !passwordMatches) {
     return fail(res, 401, "Invalid email or password.");
   }
   if (!user.isActive) return fail(res, 401, "Account has been deactivated.");
@@ -105,6 +113,10 @@ export const getProfile = asyncHandler(async (req, res) => {
 export const updateProfile = asyncHandler(async (req, res) => {
   const { fullname, phoneNumber, bio } = req.body;
   const updateData = {};
+
+  if ([fullname, phoneNumber, bio].some((value) => value !== undefined && typeof value !== "string")) {
+    return fail(res, 400, "Profile fields must be text.");
+  }
 
   if (fullname !== undefined) {
     if (!fullname.trim()) return fail(res, 400, "Full name cannot be empty.");
@@ -160,7 +172,7 @@ export const updateProfilePhoto = asyncHandler(async (req, res) => {
 
 export const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.body;
-  if (!email?.trim()) return fail(res, 400, "Email is required.");
+  if (typeof email !== "string" || !email.trim()) return fail(res, 400, "Email is required.");
 
   const message = "If an account exists with that email, a reset link has been sent.";
   const user = await User.findOne({ email: email.trim().toLowerCase() });
@@ -188,6 +200,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   if (!user) return fail(res, 400, "Invalid or expired password reset token.");
 
   user.password = password;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   user.resetPasswordToken = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();
@@ -198,7 +211,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
 export const changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
 
-  if (!currentPassword || !newPassword) {
+  if (!allStrings(currentPassword, newPassword) || !currentPassword || !newPassword) {
     return fail(res, 400, "Current password and new password are required.");
   }
   if (!isValidPassword(newPassword)) {
@@ -212,9 +225,10 @@ export const changePassword = asyncHandler(async (req, res) => {
   }
 
   user.password = newPassword;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 
-  return res.status(200).json({ success: true, message: "Password changed successfully." });
+  return sendTokenResponse(user, 200, res, "Password changed successfully.");
 });
 
 export const getAllUsers = asyncHandler(async (req, res) => {
@@ -243,7 +257,7 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
 export const deleteAccount = asyncHandler(async (req, res) => {
   const { password } = req.body;
-  if (!password) return fail(res, 400, "Password is required to delete account.");
+  if (typeof password !== "string" || !password) return fail(res, 400, "Password is required to delete account.");
 
   const user = await User.findById(req.id).select("+password");
   if (!user) return fail(res, 404, "User not found.");

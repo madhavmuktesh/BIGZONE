@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 12);
+
 const userSchema = new mongoose.Schema(
   {
     fullname: { type: String, required: [true, "Full name is required."], trim: true },
@@ -40,7 +42,8 @@ const userSchema = new mongoose.Schema(
       ecoOrderCount: { type: Number, default: 0, min: 0 },
       lastUpdated: { type: Date, default: null },
     },
-    resetPasswordToken: { type: String, select: false },
+    tokenVersion: { type: Number, default: 0 },
+    resetPasswordToken: { type: String, select: false, index: { sparse: true } },
     resetPasswordExpires: { type: Date, select: false },
   },
   { timestamps: true }
@@ -55,6 +58,8 @@ userSchema.methods.comparePassword = function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
+userSchema.statics.burnPasswordCheck = (candidatePassword) => bcrypt.compare(candidatePassword, DUMMY_HASH);
+
 userSchema.methods.generateAuthToken = function () {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
@@ -62,7 +67,8 @@ userSchema.methods.generateAuthToken = function () {
     return null;
   }
 
-  return jwt.sign({ id: this._id, role: this.role }, secret, {
+  return jwt.sign({ id: this._id, role: this.role, tv: this.tokenVersion || 0 }, secret, {
+    algorithm: "HS256",
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   });
 };
@@ -77,7 +83,13 @@ userSchema.methods.createPasswordResetToken = function () {
   return resetToken;
 };
 
-userSchema.set("toJSON", { virtuals: true });
+userSchema.set("toJSON", {
+  virtuals: true,
+  transform: (_doc, ret) => {
+    delete ret.tokenVersion;
+    return ret;
+  },
+});
 userSchema.set("toObject", { virtuals: true });
 
 export const User = mongoose.model("User", userSchema);

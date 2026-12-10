@@ -15,11 +15,14 @@ export const isAuthenticated = async (req, res, next) => {
   if (!token) return unauthorized(res, "User not authenticated. No token provided.");
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
 
     const user = await User.findById(decoded.id).select("-password");
     if (!user) return unauthorized(res, "Invalid token. User not found.");
     if (!user.isActive) return unauthorized(res, "Account has been deactivated.");
+    if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      return unauthorized(res, "Your session has ended. Please sign in again.");
+    }
 
     req.user = user;
     req.id = user._id;
