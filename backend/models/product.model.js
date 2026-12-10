@@ -69,7 +69,7 @@ const productSchema = new mongoose.Schema(
       minlength: [3, "Product name must be at least 3 characters long"],
       maxlength: [100, "Product name cannot exceed 100 characters"],
     },
-    slug: { type: String, unique: true, index: true },
+    slug: { type: String, unique: true },
     sku: {
       type: String,
       unique: true,
@@ -133,7 +133,6 @@ const productSchema = new mongoose.Schema(
       required: [true, "Category is required"],
       enum: { values: PRODUCT_CATEGORIES, message: "Please select a valid category" },
       default: "Others",
-      index: true,
     },
     subcategory: { type: String, trim: true, maxlength: 50 },
     tags: [{ type: String, trim: true, lowercase: true, maxlength: 20 }],
@@ -142,7 +141,6 @@ const productSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: [true, "Creator reference is required"],
-      index: true,
     },
     ecoScore: { type: Number, default: 0, min: 0, max: 100, index: true },
     co2SavedKg: { type: Number, default: 0, min: 0 },
@@ -185,6 +183,10 @@ productSchema.index({
   tags: "text",
 });
 productSchema.index({ createdAt: -1 });
+productSchema.index({ createdBy: 1, createdAt: -1 });
+productSchema.index({ category: 1, createdAt: -1 });
+productSchema.index({ productprice: 1 });
+productSchema.index({ "reviewStats.averageRating": -1, "reviewStats.totalReviews": -1 });
 
 productSchema.virtual("isInStock").get(function () {
   return this.stock.quantity > 0;

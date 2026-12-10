@@ -96,7 +96,6 @@ const orderSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: [true, "User reference is required"],
-      index: true,
     },
 
     products: {
@@ -114,7 +113,6 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: ORDER_STATUSES,
       default: "pending",
-      index: true,
     },
 
     paymentMethod: {
@@ -164,7 +162,6 @@ const orderSchema = new mongoose.Schema(
     orderPlacedAt: {
       type: Date,
       default: Date.now,
-      index: true,
     },
 
     confirmedAt: {
@@ -227,8 +224,6 @@ const orderSchema = new mongoose.Schema(
     invoiceNumber: {
       type: String,
       trim: true,
-      index: true,
-      sparse: true,
     },
   },
   {
@@ -239,8 +234,8 @@ const orderSchema = new mongoose.Schema(
 );
 
 orderSchema.index({ userId: 1, orderPlacedAt: -1 });
-orderSchema.index({ orderStatus: 1, orderPlacedAt: -1 });
-orderSchema.index({ "products.product": 1 });
+orderSchema.index({ userId: 1, orderStatus: 1, orderPlacedAt: -1 });
+orderSchema.index({ "products.product": 1, orderPlacedAt: -1 });
 
 orderSchema.virtual("orderAge").get(function () {
   if (!this.orderPlacedAt) return 0;

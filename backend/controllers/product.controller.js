@@ -1,5 +1,5 @@
 import cloudinary from "../config/cloudinary.js";
-import { Product } from "../models/product.model.js";
+import { Product, PRODUCT_CATEGORIES } from "../models/product.model.js";
 import {
   asyncHandler,
   HttpError,
@@ -11,6 +11,29 @@ import {
 
 const SELLER_FIELDS = "fullname";
 const MAX_IMAGES = 10;
+
+const LIST_PROJECTION = {
+  productname: 1,
+  slug: 1,
+  sku: 1,
+  productprice: 1,
+  originalPrice: 1,
+  images: { $slice: 1 },
+  category: 1,
+  subcategory: 1,
+  tags: 1,
+  stock: 1,
+  createdBy: 1,
+  ecoScore: 1,
+  co2SavedKg: 1,
+  reviewStats: 1,
+  "specifications.brand": 1,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const LIST_DEFAULT_LIMIT = 200;
+const LIST_MAX_LIMIT = 500;
 const ECO_ZONE_MIN_SCORE = 60;
 
 const toFiniteNumber = (val) => {
@@ -210,12 +233,12 @@ export const getAllProducts = asyncHandler(async (req, res) => {
   const { pageNumber, pageSize, skip } = getPagination(page, limit, { defaultLimit: 100, maxLimit: 200 });
 
   const [products, totalCount] = await Promise.all([
-    Product.find()
-      .select("-productreviews")
+    Product.find({}, LIST_PROJECTION)
       .populate("createdBy", SELLER_FIELDS)
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(pageSize),
+      .limit(pageSize)
+      .lean(),
     Product.estimatedDocumentCount(),
   ]);
 
@@ -238,11 +261,27 @@ export const getSingleProduct = asyncHandler(async (req, res) => {
 });
 
 export const getMyProducts = asyncHandler(async (req, res) => {
-  const products = await Product.find({ createdBy: req.id })
-    .sort({ createdAt: -1 })
-    .populate("createdBy", SELLER_FIELDS);
+  const { page, limit } = req.query;
+  const { pageNumber, pageSize, skip } = getPagination(page, limit, {
+    defaultLimit: LIST_DEFAULT_LIMIT,
+    maxLimit: LIST_MAX_LIMIT,
+  });
 
-  return res.status(200).json({ success: true, products });
+  const [products, totalCount] = await Promise.all([
+    Product.find({ createdBy: req.id }, LIST_PROJECTION)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize)
+      .populate("createdBy", SELLER_FIELDS)
+      .lean(),
+    Product.countDocuments({ createdBy: req.id }),
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    products,
+    pagination: buildPagination(pageNumber, pageSize, totalCount),
+  });
 });
 
 export const getUserProducts = asyncHandler(async (req, res) => {
@@ -253,10 +292,26 @@ export const getUserProducts = asyncHandler(async (req, res) => {
     throw new HttpError(403, "Not authorized to view these products");
   }
 
-  const products = await Product.find({ createdBy: userId })
-    .sort({ createdAt: -1 })
-    .populate("createdBy", SELLER_FIELDS);
-  return res.status(200).json({ success: true, products });
+  const { page, limit } = req.query;
+  const { pageNumber, pageSize, skip } = getPagination(page, limit, {
+    defaultLimit: LIST_DEFAULT_LIMIT,
+    maxLimit: LIST_MAX_LIMIT,
+  });
+
+  const [products, totalCount] = await Promise.all([
+    Product.find({ createdBy: userId }, LIST_PROJECTION)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize)
+      .populate("createdBy", SELLER_FIELDS)
+      .lean(),
+    Product.countDocuments({ createdBy: userId }),
+  ]);
+  return res.status(200).json({
+    success: true,
+    products,
+    pagination: buildPagination(pageNumber, pageSize, totalCount),
+  });
 });
 
 export const updateProduct = asyncHandler(async (req, res) => {
@@ -449,7 +504,10 @@ export const searchProducts = asyncHandler(async (req, res) => {
   const trimmedCategory = String(category).trim();
   const trimmedQuery = String(query).trim();
 
-  if (trimmedCategory) filter.category = new RegExp(`^${escapeRegex(trimmedCategory)}$`, "i");
+  if (trimmedCategory) {
+    const canonical = PRODUCT_CATEGORIES.find((c) => c.toLowerCase() === trimmedCategory.toLowerCase());
+    filter.category = canonical ?? "__unknown_category__";
+  }
 
   const min = toFiniteNumber(minPrice);
   const max = toFiniteNumber(maxPrice);
@@ -475,12 +533,12 @@ export const searchProducts = asyncHandler(async (req, res) => {
   }
 
   const [products, totalCount] = await Promise.all([
-    Product.find(filter)
-      .select("-productreviews")
+    Product.find(filter, LIST_PROJECTION)
       .populate("createdBy", SELLER_FIELDS)
       .sort(SEARCH_SORTS[sort] || SEARCH_SORTS.newest)
       .skip(skip)
-      .limit(pageSize),
+      .limit(pageSize)
+      .lean(),
     Product.countDocuments(filter),
   ]);
 
@@ -494,13 +552,31 @@ export const searchProducts = asyncHandler(async (req, res) => {
   });
 });
 
-export const getEcoZoneProducts = asyncHandler(async (_req, res) => {
-  const products = await Product.find({ ecoScore: { $gt: ECO_ZONE_MIN_SCORE } })
-    .select("-productreviews")
-    .sort({ ecoScore: -1 })
-    .populate("createdBy", SELLER_FIELDS);
+export const getEcoZoneProducts = asyncHandler(async (req, res) => {
+  const { page, limit } = req.query;
+  const { pageNumber, pageSize, skip } = getPagination(page, limit, {
+    defaultLimit: LIST_DEFAULT_LIMIT,
+    maxLimit: LIST_MAX_LIMIT,
+  });
+  const filter = { ecoScore: { $gt: ECO_ZONE_MIN_SCORE } };
 
-  return res.status(200).json({ success: true, count: products.length, products });
+  const [products, totalCount] = await Promise.all([
+    Product.find(filter, LIST_PROJECTION)
+      .sort({ ecoScore: -1, _id: 1 })
+      .skip(skip)
+      .limit(pageSize)
+      .populate("createdBy", SELLER_FIELDS)
+      .lean(),
+    Product.countDocuments(filter),
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    count: products.length,
+    totalCount,
+    products,
+    pagination: buildPagination(pageNumber, pageSize, totalCount),
+  });
 });
 
 export const getSingleecoProduct = asyncHandler(async (req, res) => {
