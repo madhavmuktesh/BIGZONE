@@ -257,8 +257,8 @@ export const getUserOrders = asyncHandler(async (req, res) => {
 
   const [orders, totalOrders] = await Promise.all([
     Order.find(filter)
+      .select("-statusHistory")
       .populate("products.product", PRODUCT_FIELDS)
-      .populate("statusHistory.updatedBy", "fullname email")
       .sort({ orderPlacedAt: -1 })
       .skip(skip)
       .limit(pageSize),
@@ -284,6 +284,40 @@ export const getSingleOrder = asyncHandler(async (req, res) => {
   return res.status(200).json({ success: true, order });
 });
 
+const restoreStock = (order, session) => {
+  const writes = order.products
+    .filter((item) => item.product)
+    .map((item) => ({
+      updateOne: {
+        filter: { _id: item.product._id },
+        update: { $inc: { "stock.quantity": item.quantity } },
+      },
+    }));
+
+  return writes.length ? Product.bulkWrite(writes, { session }) : Promise.resolve();
+};
+
+const transitionOrder = async ({ order, filterStatus, set, historyEntry, restore }) => {
+  const session = await mongoose.startSession();
+  let updated = null;
+
+  try {
+    await session.withTransaction(async () => {
+      updated = await Order.findOneAndUpdate(
+        { _id: order._id, orderStatus: filterStatus },
+        { $set: set, $push: { statusHistory: historyEntry } },
+        { new: true, session }
+      );
+      if (!updated) throw new HttpError(409, "This order was just updated. Please refresh and try again.");
+      if (restore) await restoreStock(order, session);
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return updated;
+};
+
 export const cancelOrder = asyncHandler(async (req, res) => {
   validateObjectId(req.params.id, "order ID");
   const reason = req.body.reason?.trim() || "Order cancelled";
@@ -297,39 +331,28 @@ export const cancelOrder = asyncHandler(async (req, res) => {
     throw new HttpError(400, `Cannot cancel order with status: ${order.orderStatus}`);
   }
 
-  const session = await mongoose.startSession();
-  try {
-    await session.withTransaction(async () => {
-      order.statusHistory.push({
-        previousStatus: order.orderStatus,
-        status: "cancelled",
-        updatedBy: req.id,
-        note: reason,
-      });
-      order.orderStatus = "cancelled";
-      order.cancellationReason = reason;
-      order.cancelledBy = req.id;
+  const now = new Date();
+  const updated = await transitionOrder({
+    order,
+    filterStatus: order.orderStatus,
+    set: {
+      orderStatus: "cancelled",
+      cancellationReason: reason,
+      cancelledBy: req.id,
+      cancelledAt: now,
+    },
+    historyEntry: {
+      previousStatus: order.orderStatus,
+      status: "cancelled",
+      updatedAt: now,
+      updatedBy: req.id,
+      note: reason,
+    },
+    restore: true,
+  });
 
-      await order.save({ session });
-
-      await Product.bulkWrite(
-        order.products
-          .filter((item) => item.product)
-          .map((item) => ({
-            updateOne: {
-              filter: { _id: item.product._id },
-              update: { $inc: { "stock.quantity": item.quantity } },
-            },
-          })),
-        { session }
-      );
-    });
-  } finally {
-    await session.endSession();
-  }
-
-  await populateOrder(order);
-  return res.status(200).json({ success: true, message: "Order cancelled successfully", order });
+  await populateOrder(updated);
+  return res.status(200).json({ success: true, message: "Order cancelled successfully", order: updated });
 });
 
 export const searchOrdersByProductName = asyncHandler(async (req, res) => {
@@ -353,8 +376,8 @@ export const searchOrdersByProductName = asyncHandler(async (req, res) => {
 
   const [orders, totalOrders] = await Promise.all([
     Order.find(filter)
+      .select("-statusHistory")
       .populate("products.product", PRODUCT_FIELDS)
-      .populate("statusHistory.updatedBy", "fullname email")
       .sort({ orderPlacedAt: -1 })
       .skip(skip)
       .limit(pageSize),
@@ -442,9 +465,9 @@ export const getSellerOrders = asyncHandler(async (req, res) => {
 
   const [orders, totalOrders] = await Promise.all([
     Order.find(filter)
+      .select("-statusHistory")
       .populate("userId", "fullname email phoneNumber")
       .populate("products.product", PRODUCT_FIELDS)
-      .populate("statusHistory.updatedBy", "fullname email")
       .sort({ orderPlacedAt: -1 })
       .skip(skip)
       .limit(pageSize),
@@ -455,6 +478,79 @@ export const getSellerOrders = asyncHandler(async (req, res) => {
     success: true,
     orders: orders.map((order) => getSellerScopedOrderView(order, req.id)).filter(Boolean),
     pagination: buildPagination(pageNumber, pageSize, totalOrders, "totalOrders"),
+  });
+});
+
+export const getSellerOrderSummary = asyncHandler(async (req, res) => {
+  const sellerProductIds = await Product.find({ createdBy: req.id }).distinct("_id");
+  if (!sellerProductIds.length) {
+    return res.status(200).json({ success: true, summary: { total: 0, pending: 0, revenue: 0 } });
+  }
+
+  const [row] = await Order.aggregate([
+    { $match: { "products.product": { $in: sellerProductIds } } },
+    {
+      $addFields: {
+        sellerSubtotal: {
+          $sum: {
+            $map: {
+              input: {
+                $filter: { input: "$products", as: "line", cond: { $in: ["$$line.product", sellerProductIds] } },
+              },
+              as: "line",
+              in: { $multiply: ["$$line.priceAtPurchase", "$$line.quantity"] },
+            },
+          },
+        },
+      },
+    },
+    {
+      $addFields: {
+        share: {
+          $cond: [
+            { $gt: ["$costBreakdown.subtotal", 0] },
+            { $divide: ["$sellerSubtotal", "$costBreakdown.subtotal"] },
+            0,
+          ],
+        },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        pending: { $sum: { $cond: [{ $eq: ["$orderStatus", "pending"] }, 1, 0] } },
+        revenue: {
+          $sum: {
+            $cond: [
+              { $eq: ["$orderStatus", "cancelled"] },
+              0,
+              {
+                $add: [
+                  "$sellerSubtotal",
+                  {
+                    $multiply: [
+                      {
+                        $subtract: [
+                          { $add: ["$costBreakdown.tax", "$costBreakdown.shipping"] },
+                          "$costBreakdown.discount",
+                        ],
+                      },
+                      "$share",
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    },
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    summary: { total: row?.total ?? 0, pending: row?.pending ?? 0, revenue: round2(row?.revenue ?? 0) },
   });
 });
 
@@ -481,8 +577,11 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     throw new HttpError(400, `Invalid status transition from ${previousStatus} to ${status}`);
   }
 
-  const tracking = trackingNumber?.trim();
-  const reason = cancellationReason?.trim() || note?.trim();
+  const tracking = typeof trackingNumber === "string" ? trackingNumber.trim() : "";
+  const reason =
+    (typeof cancellationReason === "string" && cancellationReason.trim()) ||
+    (typeof note === "string" && note.trim()) ||
+    "";
 
   if (status === "shipped" && !tracking) {
     throw new HttpError(400, "Tracking number is required when marking order as shipped");
@@ -491,46 +590,38 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     throw new HttpError(400, "Cancellation reason is required when cancelling an order");
   }
 
-  if (tracking) order.trackingNumber = tracking;
-  if (status === "delivered") order.paymentStatus = "completed";
+  const now = new Date();
+  const set = { orderStatus: status };
+  if (tracking) set.trackingNumber = tracking;
+  if (status === "confirmed") set.confirmedAt = order.confirmedAt || now;
+  if (status === "shipped") set.shippedAt = order.shippedAt || now;
+  if (status === "delivered") {
+    set.deliveredAt = order.deliveredAt || now;
+    set.actualDelivery = order.actualDelivery || now;
+    set.paymentStatus = "completed";
+  }
   if (status === "cancelled") {
-    order.cancelledBy = req.id;
-    order.cancellationReason = reason;
+    set.cancelledAt = now;
+    set.cancelledBy = req.id;
+    set.cancellationReason = reason;
   }
 
-  order.statusHistory.push({
-    previousStatus,
-    status,
-    updatedBy: req.id,
-    note: note?.trim() || (status === "cancelled" ? reason : `Order status updated to ${status}`),
+  const updated = await transitionOrder({
+    order,
+    filterStatus: previousStatus,
+    set,
+    historyEntry: {
+      previousStatus,
+      status,
+      updatedAt: now,
+      updatedBy: req.id,
+      note: (typeof note === "string" && note.trim()) || (status === "cancelled" ? reason : `Order status updated to ${status}`),
+    },
+    restore: status === "cancelled",
   });
-  order.orderStatus = status;
 
-  const session = await mongoose.startSession();
-  try {
-    await session.withTransaction(async () => {
-      await order.save({ session });
-
-      if (status === "cancelled") {
-        await Product.bulkWrite(
-          order.products
-            .filter((item) => item.product)
-            .map((item) => ({
-              updateOne: {
-                filter: { _id: item.product._id },
-                update: { $inc: { "stock.quantity": item.quantity } },
-              },
-            })),
-          { session }
-        );
-      }
-    });
-  } finally {
-    await session.endSession();
-  }
-
-  await populateOrder(order);
+  await populateOrder(updated);
   return res
     .status(200)
-    .json({ success: true, message: "Order status updated successfully", order });
+    .json({ success: true, message: "Order status updated successfully", order: updated });
 });

@@ -8,6 +8,7 @@ import {
   searchOrdersByProductName,
   downloadInvoice,
   getSellerOrders,
+  getSellerOrderSummary,
   updateOrderStatus,
 } from "../controllers/orders.controller.js";
 import { isAuthenticated } from "../middlewares/isAuthenticated.js";
@@ -17,6 +18,7 @@ const router = express.Router();
 router.use(isAuthenticated);
 
 router.get("/seller-orders", getSellerOrders);
+router.get("/seller-summary", getSellerOrderSummary);
 router.get("/my-orders", getUserOrders);
 router.get("/search", searchOrdersByProductName);
 

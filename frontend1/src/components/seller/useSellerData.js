@@ -1,30 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../services/api.js";
 
-const SUMMARY_PAGE_SIZE = 100;
-const SUMMARY_MAX_PAGES = 50;
-
-const fetchAllSellerOrders = async () => {
-  const orders = [];
-  let page = 1;
-  let hasNext = true;
-  while (hasNext && page <= SUMMARY_MAX_PAGES) {
-    const data = await apiRequest(`/orders/seller-orders?page=${page}&limit=${SUMMARY_PAGE_SIZE}`);
-    orders.push(...(data.orders || []));
-    hasNext = Boolean(data.pagination?.hasNextPage);
-    page += 1;
-  }
-  return orders;
-};
-
-const summarize = (orders) => ({
-  total: orders.length,
-  pending: orders.filter((order) => order.orderStatus === "pending").length,
-  revenue: orders
-    .filter((order) => order.orderStatus !== "cancelled")
-    .reduce((sum, order) => sum + (Number(order.totalAmount) || 0), 0),
-});
-
 export const useMyProducts = () => {
   const [state, setState] = useState({ items: [], loading: true, error: "" });
 
@@ -55,8 +31,8 @@ export const useOrderSummary = () => {
   const load = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: prev.summary === null, error: "" }));
     try {
-      const orders = await fetchAllSellerOrders();
-      setState({ summary: summarize(orders), loading: false, error: "" });
+      const data = await apiRequest("/orders/seller-summary");
+      setState({ summary: data.summary, loading: false, error: "" });
     } catch (error) {
       setState((prev) => ({ ...prev, loading: false, error: error.message }));
     }
