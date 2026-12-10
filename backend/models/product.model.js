@@ -69,10 +69,9 @@ const productSchema = new mongoose.Schema(
       minlength: [3, "Product name must be at least 3 characters long"],
       maxlength: [100, "Product name cannot exceed 100 characters"],
     },
-    slug: { type: String, unique: true },
+    slug: { type: String },
     sku: {
       type: String,
-      unique: true,
       required: true,
       default: () => nanoid(10).toUpperCase(),
     },
